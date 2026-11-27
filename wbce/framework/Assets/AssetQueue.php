@@ -2693,16 +2693,55 @@ final class AssetQueue
         // filesystem — is_file('…/foo.css?1712345678') is always false.
         $bare = strtok($path, '?#') ?: $path;
 
-        // A token that expanded to a real filesystem path (or a plain CWD-
-        // relative path) — take it as-is.
-        if (!$this->isExternal($bare) && is_file($bare)) {
-            return $bare;
+        // URL forms first: absolute, protocol-relative and root-relative.
+        // urlToLocalPath() only ever looks below WB_PATH. A root-relative URL
+        // must not reach is_file() as it stands: on a sub-directory install
+        // "/kunden/kwk/modules/…" is a path outside open_basedir and every
+        // page view logged a warning.
+        if ($this->isExternal($bare) || str_starts_with($bare, '/')) {
+            $local = $this->urlToLocalPath($path);
+            if ($local !== null) {
+                return $local;
+            }
+            if ($this->isExternal($bare)) {
+                return null;
+            }
         }
 
-        // External, protocol-relative, root-relative, or not yet resolved →
-        // map through urlToLocalPath(), which understands every URL form.
-        $local = $this->urlToLocalPath($path);
-        return ($local !== null && is_file($local)) ? $local : null;
+        // A filesystem path — a {TOKEN} expanded to WB_PATH, a path passed
+        // as such, or a CWD-relative one. Only asked when PHP may look there.
+        return ($this->mayProbePath($bare) && is_file($bare)) ? $bare : null;
+    }
+
+    /**
+     * Whether is_file() may be asked about $path without an open_basedir
+     * warning. Relative paths resolve against the CWD (inside the install)
+     * and are allowed; absolute ones must lie below an open_basedir entry.
+     */
+    private function mayProbePath(string $path): bool
+    {
+        $allowed = (string) ini_get('open_basedir');
+        if ($allowed === '') {
+            return true;
+        }
+
+        $p = str_replace('\\', '/', $path);
+        if (!str_starts_with($p, '/') && !preg_match('~^[A-Za-z]:/~', $p)) {
+            return true;
+        }
+
+        $windows = PHP_OS_FAMILY === 'Windows';
+        foreach (explode(PATH_SEPARATOR, $allowed) as $dir) {
+            $dir = rtrim(str_replace('\\', '/', trim($dir)), '/');
+            if ($dir === '' || $dir === '.') {
+                continue;
+            }
+            $prefix = $dir . '/';
+            if ($windows ? stripos($p, $prefix) === 0 : str_starts_with($p, $prefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Build {TOKEN} → URL map for use in strtr(). */
