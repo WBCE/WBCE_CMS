@@ -310,17 +310,8 @@ class mform {
 			$myMail->AddAttachment($file, $filename);
 		}
 
- 		/*
-		$myMail->SMTPAutoTLS = false; // tell phpmailer not to autouse TLS is not configured
-		*/
-
-		$myMail->SMTPOptions = array( // allow self_signed ssl.
-			'ssl' => array(
-				'verify_peer' => false,
-				'verify_peer_name' => false,
-				'allow_self_signed' => true
-			)
-		);
+		// transport and TLS settings come from the core Mailer (site settings /
+		// config_mail.php) — not overridden here
 		// check if there are any send mail errors, otherwise say successful
 		if (!$myMail->Send()) {
 			$this->error = $myMail->ErrorInfo;
