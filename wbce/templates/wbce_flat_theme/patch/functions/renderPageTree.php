@@ -38,7 +38,10 @@ function renderPageTree($pages, $level = 1, $levelLimit = 999)
         $canManageSections = (MANAGE_SECTIONS && $admin->get_permission('pages_modify') && $canModify);
 		$noPermStyle = ($canModifyPage === false) ? 'pagetree-no-edit' : '';
         if ($canManageSections) {
-            $querySections = $database->query('SELECT `module` FROM `' . TABLE_PREFIX . 'sections` WHERE `page_id` = ' . $page['page_id'] . ' AND `module` = "menu_link"');
+            $querySections = $database->query(
+                'SELECT `module` FROM `{TP}sections` WHERE `page_id` = ? AND `module` = ?',
+                [$page['page_id'], 'menu_link']
+            );
             if ($querySections->numRows() > 0) {
                 $canManageSections = false;
                 $menu_link = true;

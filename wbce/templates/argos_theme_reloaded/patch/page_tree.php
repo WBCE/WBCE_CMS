@@ -400,21 +400,19 @@ function draw_pagetree($pages_list)
 
         <?php
         if (isset($use_dragdrop_switch) && $use_dragdrop_switch == TRUE) {
-            $set_dd = $database->fetchValue(
-                "SELECT `value` FROM `{TP}mod_jsadmin` WHERE `name` = 'mod_jsadmin_ajax_order_pages'"
-            );
-            if ($set_dd == 0) {
-                $set_dd = 1;
-                $TXT_ENABLE = $TEXT['DISABLED'];
-            } elseif ($set_dd == 1) {
-                $set_dd = 0;
-                $TXT_ENABLE = $TEXT['ACTIVE'];
-            }
+            $bDragDrop = $database->fetchValue(
+                "SELECT `value` FROM `{TP}mod_jsadmin` WHERE `name` = ?",
+                ['mod_jsadmin_ajax_order_pages']
+            ) == 1;
+            $TXT_ENABLE = $bDragDrop ? $TEXT['ACTIVE'] : $TEXT['DISABLED'];
+            // the link carries the new state as an IDKEY, see activate_dragdrop.php
+            $sDragDropUrl = ADMIN_URL . '/pages/page_tree/activate_dragdrop.php?dd='
+                . $admin->getIDKEY($bDragDrop ? 'off' : 'on', 'pages_dragdrop');
             ?>
 
             <span style="float:right;">
 			<button style="width:140px;" title="Drag&amp;Drop"
-                    onclick="window.location='<?php echo(ADMIN_URL); ?>/pages/page_tree/activate_dragdrop.php?<?php echo '&dd=' . $set_dd; ?>';">
+                    onclick="window.location='<?php echo h($sDragDropUrl); ?>';">
 				<img src="{THEME_ICONS}/drag.gif" alt="" border="0"/> <?php echo $TXT_ENABLE; ?>
 			</button>
 		</span>
