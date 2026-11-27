@@ -160,13 +160,78 @@ class WbceDbSession implements SessionHandlerInterface
 
     private function acquireLock(string $id): void
     {
-        $lockFile = sys_get_temp_dir() . '/wbce_session_' . md5($id) . '.lock';
-        $handle   = fopen($lockFile, 'c');
+        $dir = self::lockDir();
+        if ($dir === null) {
+            return; // No lock folder — proceed unlocked rather than fail the request.
+        }
+        $lockFile = $dir . '/' . md5($id) . '.lock';
+        $handle   = @fopen($lockFile, 'c');
         if ($handle === false) {
             return; // Can't lock — proceed unlocked rather than fail the request.
         }
         flock($handle, LOCK_EX); // Blocks until any other request for this session finishes.
+        // mtime = last use; gc() removes files no session has used for longer
+        // than the session lifetime (sweepLockFiles())
+        @touch($lockFile);
         $this->lockHandle = $handle;
+    }
+
+    /**
+     * Folder of the lock files: WB_PATH/var/session_locks/, created on first
+     * use; null when it cannot be had (the session then runs unlocked).
+     *
+     * Until 1.7.0 the files went to the system temp dir and were never
+     * deleted — one per session, so every visit of a bot without cookie
+     * left one behind (thousands in /tmp, reported in the forum). Inside
+     * var/ they are within open_basedir, not shared with other sites, and
+     * gc() can list and clean them.
+     */
+    private static function lockDir(): ?string
+    {
+        static $dir = false;
+        if ($dir !== false) {
+            return $dir;
+        }
+        $path = WB_PATH . '/var/session_locks';
+        if (!is_dir($path)) {
+            @mkdir($path, 0755, true);
+            @file_put_contents($path . '/index.php', '<?php header("Location: ../../index.php", true, 301);' . PHP_EOL);
+        }
+        return $dir = is_dir($path) ? $path : null;
+    }
+
+    /**
+     * Delete lock files in $dir not used for $maxAge seconds (by mtime) and
+     * not locked right now. The age limit keeps a lock of a running request
+     * safe; the non-blocking lock is a second guard. Returns the number of
+     * files deleted.
+     *
+     * Public for install/update.php (leftovers of 1.7.0 in the system temp
+     * dir, pattern 'wbce_session_*.lock') and for the tests.
+     */
+    public static function sweepLockFiles(string $dir, int $maxAge, string $pattern = '*.lock'): int
+    {
+        $cutoff  = time() - $maxAge;
+        $deleted = 0;
+        foreach (@glob(rtrim($dir, '/\\') . '/' . $pattern) ?: [] as $file) {
+            $mtime = @filemtime($file);
+            if ($mtime === false || $mtime >= $cutoff) {
+                continue;
+            }
+            $handle = @fopen($file, 'c');
+            if ($handle === false) {
+                continue;
+            }
+            $free = flock($handle, LOCK_EX | LOCK_NB);
+            if ($free) {
+                flock($handle, LOCK_UN);
+            }
+            fclose($handle);
+            if ($free && @unlink($file)) {
+                $deleted++;
+            }
+        }
+        return $deleted;
     }
 
     private function releaseLock(): void
@@ -238,6 +303,13 @@ class WbceDbSession implements SessionHandlerInterface
             'DELETE FROM `{TP}dbsessions` WHERE `last_accessed` < ?',
             [time() - $expire]
         );
+
+        // The lock files of those sessions go too. At least an hour, so that
+        // a very short session lifetime never reaches a lock still in use.
+        $lockDir = self::lockDir();
+        if ($lockDir !== null) {
+            self::sweepLockFiles($lockDir, max($expire, 3600));
+        }
 
         return true;
     }

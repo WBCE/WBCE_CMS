@@ -848,6 +848,16 @@ foreach (glob(WB_PATH . '/languages/??.php') ?: [] as $file) {
 }
 log_ok($MENU['LANGUAGES'] . ": $langOk reloaded");
 
+// ── Session lock files left in the system temp dir ────────────────────────────
+// 1.7.0 before 2026-11-28 created one wbce_session_*.lock per session there
+// and never deleted it; they now live in var/session_locks/ and gc() cleans
+// them. Remove the old ones not used for a day (where the temp dir can be
+// listed at all — not under open_basedir without /tmp, not on Windows).
+$staleLocks = WbceDbSession::sweepLockFiles(sys_get_temp_dir(), 86400, 'wbce_session_*.lock');
+if ($staleLocks > 0) {
+    log_ok("Session lock files removed from the temp dir: $staleLocks");
+}
+
 // ── Set new version ───────────────────────────────────────────────────────────
 if (defined('NEW_WBCE_VERSION')) {
     Settings::set('wbce_version', NEW_WBCE_VERSION);
