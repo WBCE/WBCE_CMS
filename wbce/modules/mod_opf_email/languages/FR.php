@@ -31,11 +31,11 @@ if (!defined('WB_PATH')) {
 
 // Module Description
 $module_name = 'Filtre de sortie e-mail';
-$module_description = 'Ce module g&egrave;re le filtrage des donn&eacute;es avant affichage &agrave; l&apos;utilisateur. Permets de filtrer les liens mailto et les adresses emails.';
+$module_description = 'Ce module gère le filtrage des données avant affichage à l&apos;utilisateur. Permets de filtrer les liens mailto et les adresses emails.';
 
 // Headings and text outputs
 $OPF['HEADING'] = 'Options: Output Filter';
-$OPF['HOWTO'] = 'Vous pouvez configurer le filtrage des donn&eacute;es avant affichage gr&acirc;ce aux options ci-dessous.'; 
+$OPF['HOWTO'] = 'Vous pouvez configurer le filtrage des données avant affichage grâce aux options ci-dessous.'; 
 $OPF['WARNING'] = '';
 
 // Text and captions of form elements
@@ -43,8 +43,8 @@ $OPF['BASIC_CONF'] = 'Configuration de base des Emails';
 $OPF['SYS_REL'] = 'Frontendoutput with  relative Urls';
 $OPF['EMAIL_FILTER'] = 'Filtrer le texte des Emails';
 $OPF['MAILTO_FILTER'] = 'Filtrer les liens mailto des Emails';
-$OPF['ENABLED'] = 'Activ&eacute;';
-$OPF['DISABLED'] = 'D&eacute;sactiv&eacute;';
+$OPF['ENABLED'] = 'Activé';
+$OPF['DISABLED'] = 'Désactivé';
 
 $OPF['REPLACEMENT_CONF']= 'Remplacements';
 $OPF['AT_REPLACEMENT']  = 'Remplacer "@" par';
@@ -56,7 +56,7 @@ $OPF['WBLINK'] = 'WB-Link Filter';
 $OPF['INSERT'] = 'CSS, JS, Meta Insert Filter';
 $OPF['JS_MAILTO'] = 'Use Javascript on Mailtofilter';
 $OPF['JS_TEXT'] = 'Javascript pour les adresses visibles';
-$OPF['JS_TEXT_HINT'] = 'L\'adresse ne figure alors plus dans le code source&nbsp;; elle est ins&eacute;r&eacute;e par le navigateur. <strong>Sans JavaScript, elle n\'est pas visible</strong> &ndash; il n\'y a volontairement aucun texte de remplacement.';
+$OPF['JS_TEXT_HINT'] = 'L\'adresse ne figure alors plus dans le code source&nbsp;; elle est insérée par le navigateur. <strong>Sans JavaScript, elle n\'est pas visible</strong> – il n\'y a volontairement aucun texte de remplacement.';
 $OPF['REPLACEMENT_HINT'] = '<strong>Leave both fields empty</strong> to use the recommended variant: the address is encoded character by character as HTML entities, with <code>@</code> and <code>.</code> additionally wrapped in <code>&lt;span&gt;</code>. Visitors read <code>max@example.com</code>, the source contains no address.';
 $OPF['SHORT_URL'] = 'Use short url filter';
 $OPF['CSS_TO_HEAD'] = 'Use CSS to head';

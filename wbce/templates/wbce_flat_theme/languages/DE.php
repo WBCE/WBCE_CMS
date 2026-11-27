@@ -10,15 +10,15 @@
  * @license GNU GPL2 (or any later version)
  */
 
-$template_description = 'Ein erweitertes Backend-Theme f&uuml;r WBCE';
+$template_description = 'Ein erweitertes Backend-Theme für WBCE';
 
 $TEXT['COLLAPSE_ALL'] = 'Alle schliessen';
 $TEXT['EXPAND_ALL'] = 'Alle öffnen';
 
 // Texts translations
-$TEXT['ADMIN_ONLY'] = 'diese Optionen nur Administratoren zug&auml;nglich machen';
+$TEXT['ADMIN_ONLY'] = 'diese Optionen nur Administratoren zugänglich machen';
 $TEXT['NO_SHOW_THUMBS'] = 'Vorschaubilder verstecken';
-$TEXT['TEXT_HEADER'] = 'Maximale Bildergr&ouml;&szlig;e f&uuml;r Ordner festlegen</b><br><small><i>(&Auml;nderung nur beim Hochladen)</i></small>';
+$TEXT['TEXT_HEADER'] = 'Maximale Bildergröße für Ordner festlegen</b><br><small><i>(Änderung nur beim Hochladen)</i></small>';
 
 // Texts for Dashboard
 $TEXT['TOTAL'] = 'Gesamt';

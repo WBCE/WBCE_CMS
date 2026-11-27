@@ -64,7 +64,7 @@ $TOOL_TXT['LATEST_LOGIN']           = 'Zuletzt eingeloggt';
 $TOOL_TXT['DATE_REGISTERED']        = 'Registriert am';
 
 $TOOL_TXT['PLEASE_SELECT']          = 'Bitte wählen';
-$TOOL_TXT['DETAILS_SAVED']          = 'Allgemeine Einstellungen wurden ge&auml;ndert';
+$TOOL_TXT['DETAILS_SAVED']          = 'Allgemeine Einstellungen wurden geändert';
 
 
 $TOOL_TXT['HEADING_ERROR']          = 'Es ist ein Fehler aufgetreten';

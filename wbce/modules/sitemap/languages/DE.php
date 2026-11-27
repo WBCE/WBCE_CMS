@@ -20,15 +20,15 @@ $SMTEXT['DISPLAY']			= 'Anzeigeart';
 $SMTEXT['WHOLESITE']		= 'alle Seiten';
 $SMTEXT['CHILDREN_CP']		= 'Unterseiten dieser Seite';
 $SMTEXT['HIDDEN_CHILDREN_CP']		= 'Versteckte Unterseiten dieser Seite';
-$SMTEXT['PEERS_CP']			= 'ab dieser Seite abw&auml;rts';
+$SMTEXT['PEERS_CP']			= 'ab dieser Seite abwärts';
 $SMTEXT['PAGE_LEVEL_LIMIT']	= 'Ebenentiefe';
 $SMTEXT['LSETTINGS']		= 'Layouteinstellungen';
 $SMTEXT['HEADER']			= 'Kopfzeile';
 $SMTEXT['LHEADER']			= 'Listenbeginn';
 $SMTEXT['LLOOP']			= 'Listeninhalt';
 $SMTEXT['LFOOTER']			= 'Listenende';
-$SMTEXT['FOOTER']			= 'Fu&szlig;zeile';
-$SMTEXT['MENUS']			= 'Men&uuml;s';
+$SMTEXT['FOOTER']			= 'Fußzeile';
+$SMTEXT['MENUS']			= 'Menüs';
 $SMTEXT['ALLMENUS']			= 'Alle Menüs verwenden';
 
 

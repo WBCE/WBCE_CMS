@@ -20,8 +20,8 @@ $module_name    = 'MiniForm';
 $MF['MINIFORM'] = 'MiniForm';
 $MF['SETTINGS'] = 'Einstellungen';
 $MF['SUBTITLE'] = '';
-$MF['TEXT_EMAIL'] = 'E-mail Empf&auml;nger';
-$MF['TEXT_FORM'] = 'Formular ausw&auml;hlen';
+$MF['TEXT_EMAIL'] = 'E-mail Empfänger';
+$MF['TEXT_FORM'] = 'Formular auswählen';
 $MF['TEXT_SUBJECT'] = 'E-Mail Betreff';
 $MF['TEXT_SUCCESS'] = 'Erfolgreich-Seite';
 $MF['TEXT_NOPAGE'] = 'Keine separate Erfolgreich-Seite, Standardtext anzeigen';
@@ -41,17 +41,17 @@ $MF['TEXT_SHOW_MORE']    = 'Mehr anzeigen';
 $MF['TEXT_SHOW_X_MORE']  = '%d weitere anzeigen';
 
 $MF['MANAGE'] = 'Template anpassen';
-$MF['SUBJECT'] = 'Formular &uuml;ber die Website verschickt';
-$MF['THANKYOU'] = 'Vielen Dank f&uuml;r das Ausf&uuml;llen des Formulars. Wir werden Sie schnellstm&ouml;glich kontaktieren.';
-$MF['NOTALL'] = 'Bitte f&uuml;llen Sie alle erforderlichen Felder aus.';
-$MF['INVALID'] = 'Ung&uuml;ltiger Dateityp, Upload verworfen!';
+$MF['SUBJECT'] = 'Formular über die Website verschickt';
+$MF['THANKYOU'] = 'Vielen Dank für das Ausfüllen des Formulars. Wir werden Sie schnellstmöglich kontaktieren.';
+$MF['NOTALL'] = 'Bitte füllen Sie alle erforderlichen Felder aus.';
+$MF['INVALID'] = 'Ungültiger Dateityp, Upload verworfen!';
 $MF['SENDERROR'] = 'Fehler beim Versand des Formulars!';
 
 $MF['HISTORY'] = 'Historie anzeigen';
 $MF['RECEIVED'] = 'Empfangene Nachrichten';
 $MF['MSGID'] = 'ID';
 $MF['TIMESTAMP'] = 'Zeitstempel (Timestamp)';
-$MF['REMOVE'] = 'L&ouml;schen';
+$MF['REMOVE'] = 'Löschen';
 $MF['SAVEAS'] = 'Vorlage speichern als';
 $MF['HELP'] = 'Hilfe';
 $MF['TPL_GEN'] = 'Template Generator';
@@ -63,7 +63,7 @@ $MF['LOAD'] = 'Laden';
 
 $MF['LOADING'] = 'Template wird geladen';
 $MF['LOADERROR'] = 'Das Template konnte nicht geladen werden!';
-$MF['LOADSUCCESS'] = 'Das Template wurde  erfolgreich geladen. Bitte speichern, um es zu &uuml;bernehmen!';
+$MF['LOADSUCCESS'] = 'Das Template wurde  erfolgreich geladen. Bitte speichern, um es zu übernehmen!';
 
 $MF['GO_TO_SECTION'] = 'Zum MiniForm Abschnitt springen';
 $MF['LATEST_MESSAGE'] = 'Letzte Nachricht';

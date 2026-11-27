@@ -11,8 +11,8 @@
  */
 
 // Deutsche Modulbeschreibung
-$module_name = 'Men&uuml;-Link';
-$module_description = 'Dieses Modul erm&ouml;glicht die Anzeige eines Links im Seitenmen&uuml;.';
+$module_name = 'Menü-Link';
+$module_description = 'Dieses Modul ermöglicht die Anzeige eines Links im Seitenmenü.';
 
 // Ueberschriften und Textausgaben
 $MOD_MENU_LINK['TEXT'] = 'Klicken Sie HIER um zur Startseite zu gelangen';

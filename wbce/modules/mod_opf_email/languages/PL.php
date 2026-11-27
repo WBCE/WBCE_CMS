@@ -32,33 +32,33 @@ if (!defined('WB_PATH')) {
 // Module description
 
 // Module description
-$module_name = 'Filtr wyj&#347;cia e-mail';
-$module_description = 'Narz&#281;dzie do konfiguracji podstawowego filtra wyj&#347;cia WB(CE)';
+$module_name = 'Filtr wyjścia e-mail';
+$module_description = 'Narzędzie do konfiguracji podstawowego filtra wyjścia WB(CE)';
 
 // Headings and text outputs
-$OPF['HEADING'] = 'Opcje: filtrowanie wyj&#347;cia';
-$OPF['HOWTO'] = 'Poni&#380;sze opcje pozwalaj&#261; skonfigurowa&#263; filtrowanie wyj&#347;cia.';
+$OPF['HEADING'] = 'Opcje: filtrowanie wyjścia';
+$OPF['HOWTO'] = 'Poniższe opcje pozwalają skonfigurować filtrowanie wyjścia.';
 $OPF['WARNING'] = '';
 
 // Text and captions of form elements
 $OPF['BASIC_CONF'] = 'Podstawowa konfiguracja e-mail';
-$OPF['SYS_REL'] = 'Wyj&#347;cie frontendu ze wzgl&#281;dnymi adresami URL';
-$OPF['EMAIL_FILTER'] = 'Filtruj adresy e-mail w tek&#347;cie';
+$OPF['SYS_REL'] = 'Wyjście frontendu ze względnymi adresami URL';
+$OPF['EMAIL_FILTER'] = 'Filtruj adresy e-mail w tekście';
 $OPF['MAILTO_FILTER'] = 'Filtruj adresy e-mail w linkach mailto';
-$OPF['ENABLED'] = 'W&#322;&#261;czone';
-$OPF['DISABLED'] = 'Wy&#322;&#261;czone';
+$OPF['ENABLED'] = 'Włączone';
+$OPF['DISABLED'] = 'Wyłączone';
 
 $OPF['REPLACEMENT_CONF']= 'Zamienniki w adresach e-mail';
-$OPF['AT_REPLACEMENT']  = 'Zast&#261;p "@" przez';
-$OPF['DOT_REPLACEMENT'] = 'Zast&#261;p "." przez';
+$OPF['AT_REPLACEMENT']  = 'Zastąp "@" przez';
+$OPF['DOT_REPLACEMENT'] = 'Zastąp "." przez';
 
-$OPF['ALL_ON_OFF'] = 'W&#322;&#261;cz/wy&#322;&#261;cz wszystkie stare filtry wyj&#347;cia';
+$OPF['ALL_ON_OFF'] = 'Włącz/wyłącz wszystkie stare filtry wyjścia';
 $OPF['DROPLETS'] = 'Filtr Droplets';
 $OPF['WBLINK'] = 'Filtr WB-Link';
 $OPF['INSERT'] = 'Filtr wstawiania CSS, JS i Meta';
-$OPF['JS_MAILTO'] = 'U&#380;yj JavaScriptu w filtrze mailto';
-$OPF['JS_TEXT'] = 'JavaScript dla widocznych adres&#243;w';
-$OPF['JS_TEXT_HINT'] = 'Adres w og&#243;le nie wyst&#281;puje wtedy w kodzie &#378;r&#243;d&#322;owym, lecz jest wstawiany dopiero w przegl&#261;darce. <strong>Bez JavaScriptu nie jest widoczny</strong> &ndash; celowo nie ma tekstu zast&#281;pczego.';
-$OPF['REPLACEMENT_HINT'] = '<strong>Pozostaw oba pola puste</strong>, aby u&#380;y&#263; zalecanego wariantu: adres jest kodowany znak po znaku jako encje HTML, a <code>@</code> i <code>.</code> s&#261; dodatkowo uj&#281;te w <code>&lt;span&gt;</code>. Odwiedzaj&#261;cy widz&#261; <code>max@example.com</code>, w kodzie &#378;r&#243;d&#322;owym nie ma adresu.';
-$OPF['SHORT_URL'] = 'U&#380;yj filtra kr&#243;tkich adres&#243;w URL';
-$OPF['CSS_TO_HEAD'] = 'U&#380;yj CSS w nag&#322;&#243;wku';
+$OPF['JS_MAILTO'] = 'Użyj JavaScriptu w filtrze mailto';
+$OPF['JS_TEXT'] = 'JavaScript dla widocznych adresów';
+$OPF['JS_TEXT_HINT'] = 'Adres w ogóle nie występuje wtedy w kodzie źródłowym, lecz jest wstawiany dopiero w przeglądarce. <strong>Bez JavaScriptu nie jest widoczny</strong> – celowo nie ma tekstu zastępczego.';
+$OPF['REPLACEMENT_HINT'] = '<strong>Pozostaw oba pola puste</strong>, aby użyć zalecanego wariantu: adres jest kodowany znak po znaku jako encje HTML, a <code>@</code> i <code>.</code> są dodatkowo ujęte w <code>&lt;span&gt;</code>. Odwiedzający widzą <code>max@example.com</code>, w kodzie źródłowym nie ma adresu.';
+$OPF['SHORT_URL'] = 'Użyj filtra krótkich adresów URL';
+$OPF['CSS_TO_HEAD'] = 'Użyj CSS w nagłówku';

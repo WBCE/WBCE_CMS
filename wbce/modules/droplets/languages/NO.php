@@ -15,7 +15,7 @@
  * Translated by Odd Egil Hansen (oeh)
  */
 
-$module_description = 'Dette verkt&oslash;yet lar deg administrere "Droplettene" dine.';
+$module_description = 'Dette verktøyet lar deg administrere "Droplettene" dine.';
 
 $DR_TEXT['ADMIN_EDIT'] = 'Bare Redigere';
 $DR_TEXT['ADMIN_VIEW'] = 'Bare Lese';
@@ -43,5 +43,5 @@ $DR_TEXT['README'] = 'lesmeg.html';
 $DR_TEXT['RESTORE'] = 'Gjenopprett Droplets (Zippet)';
 $DR_TEXT['SAVING'] = 'Saving';
 $DR_TEXT['UPLOAD'] = 'Last opp';
-$DR_TEXT['USED'] = 'Denne Dropletten er benyttet p&aring; f&oslash;lgende side(r):<br />';
+$DR_TEXT['USED'] = 'Denne Dropletten er benyttet på følgende side(r):<br />';
 $DR_TEXT['WYSIWYG'] = 'Wysiwyg';

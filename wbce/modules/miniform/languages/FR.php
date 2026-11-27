@@ -16,12 +16,12 @@
 
 
 $MF['MINIFORM'] = 'MiniForm';
-$MF['SETTINGS'] = 'Param&eacute;tres';
+$MF['SETTINGS'] = 'Paramétres';
 $MF['SUBTITLE'] = '';
-$MF['TEXT_EMAIL'] = 'Email d&eacute;stinataire';
+$MF['TEXT_EMAIL'] = 'Email déstinataire';
 $MF['TEXT_FORM'] = 'Choisir form.';
 $MF['TEXT_SUBJECT'] = 'Sujet';
-$MF['TEXT_SUCCESS'] = 'Redirection Page Envoi R&eacute;ussi';
+$MF['TEXT_SUCCESS'] = 'Redirection Page Envoi Réussi';
 $MF['TEXT_NOPAGE'] = 'pas de redirection de Page, utiliser le texte standard seulement';
 $MF['TEXT_CANCEL'] = 'Annuller';
 $MF['TEXT_SAVE'] = 'Sauvegarder';
@@ -40,9 +40,9 @@ $MF['TEXT_SHOW_X_MORE']  = 'Show %d more';
 
 $MF['MANAGE'] = 'Modifier template';
 $MF['SUBJECT'] = 'Nouveau message Site ';
-$MF['INTRO'] = 'Merci de compl&eacute;ter ce formulaire.'; 				// intro form text
-$MF['MANDATORY'] = 'Les champs marqu&eacute;s * sont obligatoires';		// mandatory field
-$MF['THANKYOU'] = 'Merci. Votre demande est prise en compte. Nous vous contacterons dans les plus br&eacute;fs d&eacute;lais';
+$MF['INTRO'] = 'Merci de compléter ce formulaire.'; 				// intro form text
+$MF['MANDATORY'] = 'Les champs marqués * sont obligatoires';		// mandatory field
+$MF['THANKYOU'] = 'Merci. Votre demande est prise en compte. Nous vous contacterons dans les plus bréfs délais';
 $MF['NOTALL'] = 'merci de remplir tous les champs.';
 $MF['INVALID'] = 'Invalid filetype, upload not accepted!';
 $MF['SENDERROR'] = 'Error sending the form!';
