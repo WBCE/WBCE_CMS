@@ -21,6 +21,11 @@
 /**
  *      CHANGELOG
  * 
+ *      1.2.1   2026-11-27      - fix: the JavaScript mode for visible addresses also covers
+ *                                the text of mailto links (it kept (at)/(dot) there while
+ *                                the admin tool hid those fields as overridden)
+ *                              - hints: links also need JavaScript for the mailto filter;
+ *                                entity encoding stops simple harvesters only
  *      1.2.0   2026-11-15      - new: JavaScript mode for visible addresses (off by default;
  *                                the address is no longer in the page source)
  *                              - fix: empty @/. replacements no longer delete the characters
@@ -71,7 +76,7 @@ $core = true;
 $module_directory   = 'mod_opf_email';
 $module_name        = 'OPF E-Mail';
 $module_function    = 'tool';
-$module_version     = '1.2.0';
+$module_version     = '1.2.1';
 $module_platform    = 'WBCE 1.x';
 $module_author      = 'Martin Hecht (mrbaseman), Christian M. Stefan';
 $module_license     = 'GNU GPL2 (or any later version)';

@@ -200,6 +200,20 @@ function opf_email_encrypt($address)
 }
 
 /**
+ * The placeholder js/mdcr.js fills with $address at runtime (JS mode for
+ * visible addresses). Deliberately empty — see the text branch of
+ * _cbDoExecuteFilter() for why there is no fallback.
+ *
+ * @param  string $address Plain e-mail address.
+ * @return string
+ */
+function opf_email_js_span($address)
+{
+    return '<span class="opf-mail" data-m="'
+         . htmlspecialchars(opf_email_encrypt($address), ENT_QUOTES, 'UTF-8') . '"></span>';
+}
+
+/**
  * callback-function for function _doFilterEmail() to proceed search results
  * @param array results from preg_replace
  * @return string proceeded replacement string
@@ -236,8 +250,7 @@ function _cbDoExecuteFilter($match)
                 // $match[6] is the optional value="/' prefix the pattern
                 // captures; normally empty (the value= case bailed out above),
                 // kept so nothing is swallowed in the edge case.
-                return $match[6] . '<span class="opf-mail" data-m="'
-                     . htmlspecialchars(opf_email_encrypt($match[7]), ENT_QUOTES, 'UTF-8') . '"></span>';
+                return $match[6] . opf_email_js_span($match[7]);
             }
 
             // filtering of non mailto email addresses enabled
@@ -255,7 +268,15 @@ function _cbDoExecuteFilter($match)
             }
             // check if last part of the a href link: >xxxx</a> contains a email address we need to filter
             $pattern = '#[A-Z0-9._%+-]+@(?:[A-Z0-9-]+\.)+[A-Z]{2,25}#i';
-            if (preg_match_all($pattern, $match[5], $matches)) {
+            if (Settings::Get('opf_email_filter') && Settings::Get('opf_js_text')) {
+                // JS mode for visible addresses covers the link text too —
+                // usually the address itself, as editors link it. Without
+                // this the text kept its (at)/(dot) or entities while the
+                // admin tool hides those fields as overridden.
+                $match[5] = preg_replace_callback($pattern, function ($m) {
+                    return opf_email_js_span($m[0]);
+                }, $match[5]);
+            } elseif (preg_match_all($pattern, $match[5], $matches)) {
                 foreach ($matches as $submatch) {
                     foreach ($submatch as $value) {
                         // replace all . and all @ in email address parts by the
