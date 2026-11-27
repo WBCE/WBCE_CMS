@@ -704,6 +704,20 @@ function tmce_begin_fragment(): void {
 
 $action = $_GET['action'] ?? '';
 
+// Every action that changes the configuration needs the form token
+// (window.TINYMCE_WBCE_FTAN, sent by the tool's scripts). Without it a page
+// an admin merely visits could rewrite the presets — they decide, among
+// other things, which HTML the editor lets through.
+$tmceWriteActions = [
+    'save_preset', 'set_default', 'import_preset', 'rename_preset', 'delete_preset',
+    'reset_preset', 'save_inline_preset', 'add_inline_preset', 'delete_inline_preset',
+    'set_default_inline',
+];
+if (in_array($action, $tmceWriteActions, true) && !$admin->checkFTAN()) {
+    tmce_begin_fragment();
+    BackendAjax::deny(BackendAjax::TOKEN_EXPIRED);
+}
+
 if ($action === 'panel') {
     tmce_begin_fragment();
     header('Cache-Control: no-store'); // panel reflects live settings — never cache
@@ -1043,6 +1057,8 @@ I::insertJsCode(
     . 'window.TKFG_ICONS = ' . $iconsJson . ';'
     . 'window.TKFG_CONFIG = ' . json_encode($tkfgConfig, JSON_UNESCAPED_SLASHES) . ';'
     . 'window.TKFG_I18N = ' . json_encode($tkfgI18n, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . ';'
+    // form token for every saving action of this tool: [field name, value]
+    . 'window.TINYMCE_WBCE_FTAN = ' . json_encode(explode('=', $admin->getFTAN(false), 2)) . ';'
 );
 I::insertJsFile($modUrl . '/tinymce/tinymce.min.js');
 I::insertJsFile($tmceVer('/js/fontsize-label-fix.js'));
@@ -1091,6 +1107,7 @@ $uiSkins       = tmce_list_dirs(WB_PATH . '/modules/tinymce_wbce/tinymce/skins/u
             var fd = new FormData();
             fd.set('preset_json', text);
             if (mode) { fd.set('mode', mode); }
+            if (window.TINYMCE_WBCE_FTAN) { fd.set(TINYMCE_WBCE_FTAN[0], TINYMCE_WBCE_FTAN[1]); }
             fetch(url, { method: 'POST', body: fd, credentials: 'same-origin' })
                 .then(function (r) { return r.json().catch(function () { return null; }); })
                 .then(function (res) {

@@ -688,6 +688,8 @@ function saveServer(id) {
   var fd = new FormData();
   fd.append('id', id);
   fd.append('preset_json', JSON.stringify(buildPayload(id)));
+  // form token (tool.php) — the save is refused without it
+  if (window.TINYMCE_WBCE_FTAN) { fd.append(TINYMCE_WBCE_FTAN[0], TINYMCE_WBCE_FTAN[1]); }
   fetch(TKFG_CONFIG.toolUrl + '&action=save_preset', { method: 'POST', body: fd })
     .then(function (r) { return r.text().then(function (txt) { return { ok: r.ok, txt: txt }; }); })
     .then(function (res) {

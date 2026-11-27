@@ -16,24 +16,17 @@ if (!defined('WB_PATH')) {
     require_once $configPath;
 }
 
-// Auth via the WBCE Admin class (same as CKEditor's pages.php)
-require_once WB_PATH . '/framework/class.admin.php';
-$admin = new Admin('Pages', 'pages_modify', false, false);
-if (!$admin->is_authenticated()) {
-    http_response_code(403);
-    header('Content-Type: application/json');
-    echo json_encode([]);
-    exit;
-}
+// Backend editor with page rights only (auth.php)
+require_once __DIR__ . '/auth.php';
+$admin = tinymce_wbce_editor_admin();
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
 global $database;
 
-// Check whether the mod_droplets table exists
-$check = $database->fetchRow("SHOW TABLES LIKE '{TP}mod_droplets'");
-if (!$check) {
+// Droplets module not installed: nothing to offer
+if (!$database->tableExists('{TP}mod_droplets')) {
     echo json_encode([]);
     exit;
 }

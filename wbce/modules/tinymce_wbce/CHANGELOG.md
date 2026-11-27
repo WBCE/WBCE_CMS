@@ -2,6 +2,19 @@
 
 *Changelog entries from v0.2.53 onward are written in English.*
 
+## v0.4.1 — 2026-11-27
+
+### Security
+- **The read endpoints were open to frontend members.** `ajax_pages.php`, `ajax_link_items.php`, `ajax_droplets.php`, `fee_config.php` and the popups (`codemirror_tinymce.php`, `codesample_tinymce.php`, `elfinder_tinymce.php`) only checked `is_authenticated()`, which a member logged in on the website passes too — the page tree, module items and the droplet list were readable by any visitor with an account. Every endpoint now goes through one gate, `auth.php` (`tinymce_wbce_editor_admin()`): backend login with `pages_modify` or `pages_intro`; refusals as `BackendAjax` status + JSON (401/403).
+- **Version history across pages.** `history_ajax.php` took the field key from the browser, and keys like `key:wysiwyg-section-42` are guessable: any editor could read, add and delete the versions of any section, also on pages they may not edit. The key is now mapped to its page (`tinymce_wbce_history_page_id()`: section key, or `page_id`/`section_id` in the URL part) and the user's right on that page is checked. Keys without a page (AdminTool, configurator) stay as they were.
+- **No form token (CSRF).** Storing/deleting versions, saving link options, pasted images and every saving action of the AdminTool (presets, inline profiles, defaults, import) now require the FTAN. `include.php` and `tool.php` hand it to the scripts as `window.TINYMCE_WBCE_FTAN`; the history and link plugins, the paste handler and the tool's scripts send it. Without the token a page an admin merely visits could rewrite the presets — which decide what HTML the editor lets through.
+
+### Fixed
+- `ajax_droplets.php`: `tableExists()` instead of MySQL-only `SHOW TABLES LIKE` (SQLite).
+
+### Removed
+- `plugins/link/getPageTreeHtml.php` (superseded since 2026-07-04, no longer called, but reachable) and the empty `css/newEmptyPHP.php`. Both came with 1.7.0 and were never in a release.
+
 ## v0.4.0 — 2026-10-28
 
 ### Changed

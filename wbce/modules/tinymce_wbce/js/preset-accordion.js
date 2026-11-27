@@ -93,8 +93,13 @@
 
   function nameEl(id) { var p = preset(id); return p ? p.querySelector('.tmce-preset-name') : null; }
   function toast(msg, type) { if (window.showToast) window.showToast(msg, type); }
+  // form token (tool.php) — every saving action is refused without it
+  function withFtan(fd) {
+    if (window.TINYMCE_WBCE_FTAN) { fd.set(TINYMCE_WBCE_FTAN[0], TINYMCE_WBCE_FTAN[1]); }
+    return fd;
+  }
   function postAction(action, id, extra) {
-    var fd = new FormData(); fd.append('id', id);
+    var fd = withFtan(new FormData()); fd.append('id', id);
     if (extra) { Object.keys(extra).forEach(function (k) { fd.append(k, extra[k]); }); }
     return fetch(C.toolUrl + '&action=' + action, { method: 'POST', body: fd, credentials: 'same-origin' })
       .then(function (r) { return r.json().catch(function () { return null; }); });
@@ -128,7 +133,7 @@
     acc.querySelectorAll('.tmce-badge-default').forEach(function (b) {
       b.classList.toggle('on', b.getAttribute('data-preset') === id);
     });
-    var fd = new FormData(); fd.append('id', id);
+    var fd = withFtan(new FormData()); fd.append('id', id);
     fetch(C.toolUrl + '&action=set_default', { method: 'POST', body: fd })
       .then(function (r) { return r.json(); })
       .then(function () { if (window.showToast) window.showToast(I18N.defaultSet || 'Default preset updated.', 'success'); })

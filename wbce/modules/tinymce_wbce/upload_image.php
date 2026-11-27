@@ -25,21 +25,12 @@ if (!defined('WB_PATH')) {
     require_once $configPath;
 }
 
-require_once WB_PATH . '/framework/class.admin.php';
-$admin = new Admin('Pages', 'pages_modify', false, false);
+// Backend editor with page rights plus the form token (auth.php)
+require_once __DIR__ . '/auth.php';
+$admin = tinymce_wbce_editor_admin(true);
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
-
-// Editor endpoints serve page editing and the intro page. The right named in
-// the constructor is never checked by it (4th argument false), so this used to
-// let any logged-in backend user through — e.g. a user who may only use one
-// AdminTool.
-if (!$admin->is_authenticated()
-    || !($admin->get_permission('pages_modify') || $admin->get_permission('pages_intro'))) {
-    http_response_code(403);
-    exit(json_encode(['error' => 'auth']));
-}
 // A pasted image becomes a file in the media library: same right as uploading
 // there (the editor shows the message, the pasted image is not inserted).
 if (!$admin->get_permission('media_upload')) {
