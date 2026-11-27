@@ -122,25 +122,14 @@ if ($admin->get_group_id() == 1) {
     foreach (wbceAdvisories() as $aAdvisory) {
         $sWarning .= ($sWarning !== '' ? '<hr>' : '') . wbceAdvisoryHtml($aAdvisory);
     }
+    // ... and a newer WBCE release on GitHub
+    if (($sUpdateHint = wbceUpdateHint()) !== '') {
+        $sWarning .= ($sWarning !== '' ? '<hr>' : '') . $sUpdateHint;
+    }
     $template->set_var('DISPLAY_WARNING', $sWarning !== '' ? 'display:block;' : 'display:none;');
     $template->set_var('WARNING', $sWarning);
 } else {
     $template->set_var('DISPLAY_WARNING', 'display:none;');
-}
-
-$wbce_latest_release ='';
-
-if (function_exists('curl_version') && (!defined('SHOW_UPDATE_INFO') || SHOW_UPDATE_INFO != false)) {
-    include WB_PATH . '/include/GitHubApiClient/GitHubApiClient.php';
-    $gitHubApiClient = new \Neoflow\GitHubApiClient('Neoflow');
-    $response = $gitHubApiClient->get('/repos/WBCE/WBCE_CMS/releases/latest');
-    if ($response['header']['http_code'] === 200) {
-        $wbce_latest_release = $response['content']['tag_name'];
-        if ($wbce_latest_release > NEW_WBCE_VERSION) {
-            echo $TEXT['OLDWBCE'];
-            echo '<b style="color:red">' . $wbce_latest_release . '</b><br>';
-        }
-    }
 }
 
 // Insert "Add-ons" section overview (pretty complex compared to normal)
@@ -206,3 +195,63 @@ $template->pparse('output', 'page');
 
 // Print admin footer
 $admin->print_footer();
+
+/**
+ * Hint for the start page when the latest WBCE release on GitHub is newer
+ * than this installation; '' when there is none, SHOW_UPDATE_INFO is false
+ * or GitHub could not be asked. The start page must neither break nor wait
+ * long because of it: short timeouts, any failure is swallowed and the next
+ * attempt waits an hour. Answers are cached for six hours in var/github_api/
+ * (the system temp dir is often outside open_basedir).
+ */
+function wbceUpdateHint(): string
+{
+    global $TEXT;
+
+    if (!function_exists('curl_version') || (defined('SHOW_UPDATE_INFO') && SHOW_UPDATE_INFO == false)) {
+        return '';
+    }
+
+    $sCacheDir = WB_PATH . '/var/github_api';
+    if (!is_dir($sCacheDir)) {
+        @mkdir($sCacheDir, 0755, true);
+        @file_put_contents($sCacheDir . '/index.php', '<?php header("Location: ../../index.php", true, 301);' . PHP_EOL);
+    }
+    $sFailMark = $sCacheDir . '/failed';
+    if (is_file($sFailMark) && filemtime($sFailMark) > time() - 3600) {
+        return '';
+    }
+
+    try {
+        require_once WB_PATH . '/include/GitHubApiClient/GitHubApiClient.php';
+        $client = new \Neoflow\GitHubApiClient('WBCE-CMS', [
+            'cache' => ['lifetime' => 6 * 3600, 'directory' => $sCacheDir],
+            'curl'  => [
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_CONNECTTIMEOUT => 3,
+                CURLOPT_TIMEOUT        => 5,
+            ],
+        ]);
+        $aResponse = $client->get('/repos/WBCE/WBCE_CMS/releases/latest');
+    } catch (Throwable $e) {
+        @touch($sFailMark);
+        return '';
+    }
+
+    $sTag = $aResponse['content']['tag_name'] ?? null;
+    if (($aResponse['header']['http_code'] ?? 0) !== 200 || !is_string($sTag)) {
+        return '';
+    }
+    // version_compare(), not ">": as strings "1.6.9" > "1.6.10"
+    if (!version_compare(ltrim($sTag, 'vV'), NEW_WBCE_VERSION, '>')) {
+        return '';
+    }
+
+    $sUrl = $aResponse['content']['html_url'] ?? '';
+    if (!is_string($sUrl) || !str_starts_with($sUrl, 'https://github.com/WBCE/')) {
+        $sUrl = 'https://github.com/WBCE/WBCE_CMS/releases/latest';
+    }
+    return $TEXT['OLDWBCE']
+        . ' <a href="' . h($sUrl) . '" target="_blank" rel="noopener"><b>' . h($sTag) . '</b></a>';
+}
