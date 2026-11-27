@@ -188,6 +188,12 @@ function register_module_modfiles(string $moduleDir): void
  * groups/users, and the section's publication period. Outside the frontend
  * (backend, CLI) there is no visitor to check, so it is always true.
  *
+ * A page with visibility 'none' cannot be opened and is in no menu, but its
+ * sections count as viewable: that is where reusable blocks for SectionPicker
+ * and ShowRandomWysiwyg, and default block content, are kept. Pages in the
+ * trash ('deleted') and private/registered pages the visitor may not see
+ * stay closed.
+ *
  * @param array $section row from {TP}sections
  * @return bool
  */
@@ -206,7 +212,10 @@ function section_is_viewable(array $section): bool
             'SELECT `visibility`, `viewing_groups`, `viewing_users` FROM `{TP}pages` WHERE `page_id` = ?',
             [$pageId]
         );
-        if (empty($page) || !$wb->page_is_visible($page)) {
+        if (empty($page)) {
+            return false;
+        }
+        if ($page['visibility'] !== 'none' && !$wb->page_is_visible($page)) {
             return false;
         }
     }
