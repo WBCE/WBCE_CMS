@@ -29,6 +29,12 @@
   // ── Hash Handler: Zeige Progress-Card direkt bei #progress-card ─────────────
   function handleHashChange() {
     if (window.location.hash === '#progress-card') {
+      // Page (re)loaded with the hash but nothing running: show the form —
+      // never start an install that was not submitted (and validated) now
+      if (!btnInstall.disabled) {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+        return;
+      }
       // Alle normalen Karten ausblenden
       document.querySelectorAll('.card:not(#progress-card)').forEach(card => {
         card.style.transition = 'opacity .4s ease';
@@ -42,13 +48,6 @@
         progressCard.style.transition = 'opacity .4s ease';
         progressCard.style.opacity = '1';
       });
-
-      // Falls die Installation noch nicht läuft → starten
-      if (logEl.children.length === 0 && !btnInstall.disabled) {
-        setTimeout(() => {
-          startInstall();
-        }, 100);
-      }
     }
   }
 
@@ -96,32 +95,22 @@
     streamInstall();
   }
 
-  // ── Button Click Handler ────────────────────────────────────────────────────
-  btnInstall.addEventListener('click', function (e) {
-    e.preventDefault();
-
-    // Client-seitige Validierung
-    const p1 = document.getElementById('admin_password');
-    const p2 = document.getElementById('admin_repassword');
-    if (p1 && p2 && p1.value !== p2.value) {
-      alert(I18N.pwMismatch || 'Passwords do not match.');
-      p2.focus();
-      return;
-    }
-
-    const dbTested = document.getElementById('db_tested');
-    if (dbTested && dbTested.value !== '1') {
-      alert(I18N.dbUntested || 'Please test the database connection first.');
-      document.getElementById('database_host')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      return;
-    }
-
+  // ── Submit Handler ──────────────────────────────────────────────────────────
+  // Starts the install on the form's submit event, NOT on the button click:
+  // install.js validates there first (required fields, password length and
+  // match, DB tested, prefix confirmed) and cancels the event when something
+  // is wrong. It is loaded before this file, so its listener runs first.
+  form.addEventListener('submit', function (e) {
+    if (e.defaultPrevented) return;   // install.js found a problem
+    e.preventDefault();               // stream instead of a page load
     startInstall();
   });
 
   // ── Fetch + Stream (unverändert) ────────────────────────────────────────────
   function streamInstall() {
     const data = new FormData(form);
+    // tells install_save.php to answer form errors as log lines, not a redirect
+    data.append('_stream', '1');
 
     fetch(form.action, { method: 'POST', body: data })
       .then(function (response) {
@@ -289,7 +278,8 @@
     } else {
       actionsEl.innerHTML =
         '<p class="inst-done-msg inst-done-err">' + escHtml(I18N.installFailed || 'Installation failed — see errors above.') + '</p>' +
-        '<a href="index.php" class="inst-btn inst-btn-sec">' + escHtml(I18N.tryAgain || '← Try again') + '</a>' +
+        '<a href="index.php' + (I18N.currLang ? '?lang=' + encodeURIComponent(I18N.currLang) : '') +
+          '" class="inst-btn inst-btn-sec">' + escHtml(I18N.tryAgain || '← Try again') + '</a>' +
         logBtn;
     }
     actionsEl.style.display = 'block';

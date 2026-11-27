@@ -75,8 +75,9 @@ if (!isset($_GET['sessions_checked']) or $_GET['sessions_checked'] != 'true') {
     // Set session variable
     $_SESSION['session_support'] = '<span class="good">Enabled</span>';
 
-    // Reload page if not already checked
-    header('Location: index.php?sessions_checked=true');
+    // Reload page if not already checked — keeping the chosen language
+    $sLangParam = isset($langCode) && preg_match('/^[A-Z]{2}$/', $langCode) ? '&lang=' . $langCode : '';
+    header('Location: index.php?sessions_checked=true' . $sLangParam);
     exit;
 } else {
 

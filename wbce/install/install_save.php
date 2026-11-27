@@ -42,8 +42,9 @@ if (!file_exists($enFile) || !is_file($enFile) || !is_readable($enFile)) {
     die('Critical Error: Base language file (EN) not found!');
 }
 include $enFile;
-// Get language from POST (from the install form) or fallback to EN
-$langCode = strtoupper(trim($_POST['default_language'] ?? $_GET['lang'] ?? 'EN'));
+// Messages in the language the form was shown in (_lang, '' = EN); older
+// forms without it fall back to the chosen backend language
+$langCode = strtoupper(trim($_POST['_lang'] ?? $_POST['default_language'] ?? $_GET['lang'] ?? 'EN'));
 if ($langCode !== 'EN' && preg_match('/^[A-Z]{1,5}$/', $langCode)) {
     $filePath = $langDir . $langCode . '.php';
     if (file_exists($filePath) && is_file($filePath) && is_readable($filePath)) {
@@ -200,8 +201,7 @@ if (!isset($_POST['admin_repassword']) || $_POST['admin_repassword'] === '') {
 }
 
 if ($_isError) {
-    header('Location: index.php?sessions_checked=true');
-    exit;
+    back_to_form();
 }
 
 // Parse optional host:port (mysql only)

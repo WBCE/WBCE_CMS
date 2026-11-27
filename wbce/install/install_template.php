@@ -78,6 +78,8 @@ if (isset($_GET['lang']) && is_string($_GET['lang'])) {
                   novalidate>
 
                 <input type="hidden" name="url" value="">
+                <!-- installer UI language: install_save.php answers and returns in it -->
+                <input type="hidden" name="_lang" value="<?= htmlspecialchars($urlLang) ?>">
                 <!-- Install stream: URLs echoed into these fields by PHP for JS actions -->
                 <input type="hidden" id="install-wb-url"    name="_wb_url_hint"    value="<?= htmlspecialchars($sWbUrl ?? '') ?>">
                 <input type="hidden" id="install-admin-url" name="_admin_url_hint" value="<?= htmlspecialchars(rtrim($sWbUrl ?? '', '/') . '/admin') ?>">
