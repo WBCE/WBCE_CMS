@@ -523,10 +523,12 @@ class Database
      * Runs $fn inside a transaction. Commits on success, rolls back and
      * rethrows on any Throwable — including a write that failed anywhere in
      * $fn (see rethrowIfInTransaction()), not just the callback's last
-     * statement.
+     * statement. An error left over from before the call is cleared first,
+     * so it cannot roll back a transaction that did nothing wrong.
      */
     public function transaction(callable $fn): mixed
     {
+        $this->error = '';
         $this->pdo->beginTransaction();
         try {
             $result = $fn($this);
