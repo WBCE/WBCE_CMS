@@ -286,15 +286,8 @@ class Accounts extends Frontend
         $oMailer->Body    = ($htmlBody !== '') ? $htmlBody : nl2br($plainBody);
         $oMailer->AltBody = strip_tags($plainBody, '<a>');
 
-        $oMailer->SMTPAutoTLS = false;
-        $oMailer->SMTPOptions = [
-            'ssl' => [
-                'verify_peer'       => false,
-                'verify_peer_name'  => false,
-                'allow_self_signed' => true,
-            ],
-        ];
-
+        // transport and TLS settings come from Mailer (site settings /
+        // config_mail.php) — not overridden here
         return $oMailer->Send() ? true : $oMailer->ErrorInfo;
     }
 

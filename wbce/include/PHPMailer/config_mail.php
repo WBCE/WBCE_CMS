@@ -35,7 +35,11 @@ if ( $_SERVER["SERVER_ADDR"] == '::1' ) { // set "localhost" or "127.0.0.1" or "
             // some Hosts require SMTP authentication
             'smtp_auth'          => true,
             'smtp_username'      => 'login_name',                       // (SMTP Loginname)
-            'smtp_password'      => '~lMq?#_19h4'                       // (SMTP Password)
+            'smtp_password'      => '~lMq?#_19h4',                      // (SMTP Password)
+
+            // only for a relay with a self-signed certificate: accept it
+            // without verification (encrypted, but open to a man in the middle)
+            // 'smtp_verify_peer' => false,
     );
 }
 / **/
