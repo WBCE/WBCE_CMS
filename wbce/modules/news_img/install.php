@@ -85,18 +85,25 @@ header('Location: ../');
         change_mode(WB_PATH.MEDIA_DIRECTORY.'/.news_img/thumb/index.php', 'file');
     }
 
-    // install the droplet(s)
+    // install the droplet — only when it is missing: after an uninstall the
+    // droplet stays, possibly with the site's own changes
     if(!defined('CAT_PATH')) {
-        try {
-            // workaround for problem with global $module_directory overwritten
-            // by functions.inc.php here
-            $orig_module_dir = $module_directory;
-             include WB_PATH.'/modules/droplets/functions.inc.php';
-            make_dir(WB_PATH.'/temp/unzip');
-            wbce_unpack_and_import(WB_PATH.'/modules/news_img/droplets/droplet_fetchNewsItems.zip', WB_PATH . '/temp/unzip/');
-            rm_full_dir(WB_PATH.'/temp/unzip');
-            $module_directory = $orig_module_dir;
-        } catch ( \Exception $e ) {}
+        $bDropletMissing = $database->tableExists('{TP}mod_droplets')
+            && (int) $database->fetchValue(
+                "SELECT COUNT(*) FROM `{TP}mod_droplets` WHERE `name` = ?", ['fetchNewsItems']
+            ) === 0;
+        if ($bDropletMissing) {
+            try {
+                // workaround for problem with global $module_directory overwritten
+                // by functions.inc.php here
+                $orig_module_dir = $module_directory;
+                include_once WB_PATH.'/modules/droplets/functions.inc.php';
+                make_dir(WB_PATH.'/temp/unzip');
+                wbce_unpack_and_import(WB_PATH.'/modules/news_img/droplets/droplet_fetchNewsItems.zip', WB_PATH . '/temp/unzip/');
+                rm_full_dir(WB_PATH.'/temp/unzip');
+                $module_directory = $orig_module_dir;
+            } catch ( \Exception $e ) {}
+        }
     } else {
         CAT_Helper_Droplet::installDroplet(WB_PATH.'/modules/news_img/droplets/droplet_fetchNewsItems.zip');
     }

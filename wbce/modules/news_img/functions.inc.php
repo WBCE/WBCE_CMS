@@ -1743,54 +1743,55 @@ function mod_nwi_post_process($post,$section_id,$users)
 
 
 /**
+ * Gallery images of a post: the rows, or with $render each rendered through
+ * the section's image_loop.
  *
- * @access
- * @return
+ * Settings are only read when rendering, and for the post's own section.
+ * They used to be read every time from a global $section_id, which only a
+ * post's access file sets — on the list page view.php runs inside
+ * get_section_content(), the lookup missed and every post logged "Trying
+ * to access array offset on null".
+ *
+ * @param int  $post_id
+ * @param bool $render
+ * @return array
  **/
 function mod_nwi_img_get_by_post(int $post_id, bool $render)
 {
-    global $database, $section_id;
+    global $database;
 
-    $settings = mod_nwi_settings_get($section_id);
+    $rows = $database->fetchAll(
+        "SELECT * FROM `{TP}mod_news_img_img` WHERE `post_id` = ? ORDER BY `position`, `id` ASC",
+        [$post_id]
+    );
+    if (!$render || empty($rows)) {
+        return $rows;
+    }
 
-    $query_img = $database->query(sprintf(
-        "SELECT * FROM `%smod_news_img_img` " .
-        "WHERE `post_id`=%d " .
-        "ORDER BY `position`,`id` ASC",
-        TABLE_PREFIX,intval($post_id)
-    ));
-	
-	$thumbsizeraw = explode('x',(string)$settings['imgthumbsize']);
+    $sectionId = (int) $database->fetchValue(
+        "SELECT `section_id` FROM `{TP}mod_news_img_posts` WHERE `post_id` = ?",
+        [$post_id]
+    );
+    $settings     = mod_nwi_settings_get($sectionId);
+    $thumbsizeraw = explode('x', (string) $settings['imgthumbsize']) + ['', ''];
+    $baseUrl      = WB_URL . MEDIA_DIRECTORY . '/.news_img/' . $post_id . '/';
 
     $images = array();
-    if (!empty($query_img) && $query_img->numRows() > 0) {
-        while ($row = $query_img->fetchRow()) {
-            if($render===true) {
-                $images[] = str_replace(
-                    array(
-                        '[IMAGE]',
-                        '[DESCRIPTION]',
-						'[THUMB]',
-						'[THUMBWIDTH]',
-						'[THUMBHEIGHT]',
-						'[WB_URL]'
-                    ),
-                    array(
-                        WB_URL.MEDIA_DIRECTORY.'/.news_img/'.POST_ID.'/'.$row['picname'],
-                        $row['picdesc'],
-						WB_URL.MEDIA_DIRECTORY.'/.news_img/'.POST_ID.'/thumb/'.$row['picname'],
-						$thumbsizeraw[0],
-						$thumbsizeraw[1],
-						WB_URL
-                    ),
-                    $settings['image_loop']
-                );
-            } else {
-                $images[] = $row;
-            }
-        }
+    foreach ($rows as $row) {
+        $images[] = str_replace(
+            array('[IMAGE]', '[DESCRIPTION]', '[THUMB]', '[THUMBWIDTH]', '[THUMBHEIGHT]', '[WB_URL]'),
+            array(
+                $baseUrl . $row['picname'],
+                $row['picdesc'],
+                $baseUrl . 'thumb/' . $row['picname'],
+                $thumbsizeraw[0],
+                $thumbsizeraw[1],
+                WB_URL
+            ),
+            (string) $settings['image_loop']
+        );
     }
-    
+
     return $images;
 }
 
@@ -1833,13 +1834,13 @@ function mod_nwi_sections()
     );
 
     // A section with no settings row yet (add.php's INSERT never ran, or the
-    // row was lost some other way) used to make this return false, which
+    // row was lost some other way) used to make this return nothing, which
     // callers then indexed into directly (mod_nwi_get_order(), mod_nwi_get_sizes(),
-    // mod_nwi_posts_getall()) — "Trying to access array offset on false" and,
+    // mod_nwi_posts_getall()) — "Trying to access array offset on null" and,
     // for the *size fields, a null passed into substr_count(). Same defaults
     // add.php seeds for a freshly added section, so behavior matches what a
-    // normal install would have produced.
-    if ($row === false) {
+    // normal install would have produced. fetchRow() returns null on a miss.
+    if ($row === null) {
         return [
             'section_id'      => $section_id,
             'view_order'      => 0,

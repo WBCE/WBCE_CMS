@@ -16,7 +16,7 @@
 $module_directory   = 'news_img';
 $module_name        = 'News with Images';
 $module_function    = 'page';
-$module_version     = '5.0.38';
+$module_version     = '5.0.39';
 $module_platform    = '1.7.0';
 $module_author      = 'Ryan Djurovich, Rob Smith, Silvia Reins, Martin Hecht, Florian Meerwinck, Bianka Martinovic, Slugger';
 $module_license     = 'GNU General Public License';
@@ -24,6 +24,19 @@ $module_description = 'This page module is designed for making a news page with 
 
 /**
  * CHANGE LOG
+ *
+ * v5.0.39 - 2026/11/27
+ *         - florian (reports), Christian M. Stefan
+ *         * post list: no more "Trying to access array offset on null"
+ *           per post — gallery images are read without the section
+ *           settings, which are only needed to render them (and are then
+ *           taken from the post's own section, not a global $section_id)
+ *         * a section without a settings row gets the defaults again
+ *           (fetchRow() returns null on a miss, the check expected false)
+ *         * upgrade no longer moves preview images (2019 migration with
+ *           unwanted side effects, NWI issue 106)
+ *         * install/upgrade import the fetchNewsItems droplet only when it
+ *           is missing, so the site's own changes to it are kept
  *
  * v5.0.38 - 2026/11/13
  *         - Beachbone (report), Christian M. Stefan
