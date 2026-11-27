@@ -1,6 +1,6 @@
 # WBCE Search
 
-**Version:** 0.6.1 | **Plattform:** WBCE CMS 1.7.0+ | **PHP:** 8.1+ | **Datenbank:** MySQL/MariaDB oder SQLite
+**Version:** 0.6.2 | **Plattform:** WBCE CMS 1.7.0+ | **PHP:** 8.1+ | **Datenbank:** MySQL/MariaDB oder SQLite
 **Lizenz:** GNU General Public License | **Autoren:** Peter Kitzinger (Slugger), Christian M. Stefan ([wbEasy.de](https://www.wbEasy.de)) | © WBCE Project
 
 ---

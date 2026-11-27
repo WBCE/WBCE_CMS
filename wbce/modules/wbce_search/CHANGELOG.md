@@ -1,5 +1,15 @@
 # CHANGELOG — wbce_search
 
+## 0.6.2 (2026-11-27) — Christian M. Stefan
+
+### Added
+- "Documentation" link in the admin tool's page header (every tab): opens
+  the module's documentation in the MarkdownWbce reader (core module), one
+  tab each for the overview (README), semi-config help, "Making modules
+  searchable" (SEARCH_INDEX_HOWTO.md) and the developer reference
+  (DEVELOPER.md); the reader picks the `_DE` etc. file where one exists.
+  Labels in EN, DE, NL, PL. Reported by florian.
+
 ## 0.6.1 (2026-11-09) — Christian M. Stefan
 
 Results page rebuilt on the extended LayoutParser (nested loops); the

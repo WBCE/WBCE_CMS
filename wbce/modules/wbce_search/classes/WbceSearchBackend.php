@@ -672,7 +672,27 @@ class WbceSearchBackend
             'views'           => self::VIEWS,
             'full_load_views' => self::FULL_LOAD_VIEWS,
             'nav_partial'     => $this->navPartial,
+            'docs_url'        => $this->docsUrl(),
         ];
+    }
+
+    /**
+     * The module's documentation in the MarkdownWbce reader (core module),
+     * one tab per file; the reader picks <name>_<LANG>.md where it exists.
+     * '' when the reader is not there.
+     */
+    private function docsUrl(): string
+    {
+        if (!class_exists('MdReaderLink')) {
+            return '';
+        }
+        $dir = '/modules/wbce_search/';
+        return MdReaderLink::docs([
+            ['path' => $dir . 'README.md',             'label' => L_('SEARCH:DOCS_README')],
+            ['path' => $dir . 'help_semi_konfig.md',   'label' => L_('SEARCH:DOCS_SEMI')],
+            ['path' => $dir . 'SEARCH_INDEX_HOWTO.md', 'label' => L_('SEARCH:DOCS_INDEX_HOWTO')],
+            ['path' => $dir . 'DEVELOPER.md',          'label' => L_('SEARCH:DOCS_DEVELOPER')],
+        ])->title('WBCE Search')->url();
     }
 
     /** Bare fragment for HTMX, shell-wrapped for a normal page load. */
