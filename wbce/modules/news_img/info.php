@@ -16,7 +16,7 @@
 $module_directory   = 'news_img';
 $module_name        = 'News with Images';
 $module_function    = 'page';
-$module_version     = '5.0.39';
+$module_version     = '5.0.40';
 $module_platform    = '1.7.0';
 $module_author      = 'Ryan Djurovich, Rob Smith, Silvia Reins, Martin Hecht, Florian Meerwinck, Bianka Martinovic, Slugger';
 $module_license     = 'GNU General Public License';
@@ -24,6 +24,14 @@ $module_description = 'This page module is designed for making a news page with 
 
 /**
  * CHANGE LOG
+ *
+ * v5.0.40 - 2026/11/27
+ *         - Christian M. Stefan
+ *         * LinkResolver: itemLocation() — page, section and title of a
+ *           post, so the editor's link dialog pre-selects them when an
+ *           existing [news_img:NN] link is edited
+ *         * LinkResolver: resolve() returns null instead of '' when there
+ *           is no URL, so the token stays instead of an empty href
  *
  * v5.0.39 - 2026/11/27
  *         - florian (reports), Christian M. Stefan

@@ -151,6 +151,21 @@ class LinkResolver
     }
 
     /**
+     * Where an item lives — the reverse of linkItems(). The token holds only
+     * the module and the item id, so without this the link dialog cannot
+     * show which page and entry an existing "[keyword:NN]" link points to.
+     *
+     * Optional: a provider that does not override it returns null, and the
+     * dialog shows the bare token as before.
+     *
+     * @return array{page_id: int, section_id: int, label: string}|null
+     */
+    public function itemLocation(int $itemId): ?array
+    {
+        return null;
+    }
+
+    /**
      * Which item, if any, is the module currently rendering as a single
      * "detail" view on this request — as opposed to a list/overview.
      * 

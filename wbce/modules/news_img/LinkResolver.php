@@ -42,7 +42,32 @@ class NewsImgLinkResolver extends LinkResolver
             [$itemId]
         );
 
-        return $link !== '' ? page_link((string) $link) : null;
+        // null, not '', when there is no URL: the output filter then leaves
+        // the token as it is instead of writing an empty href
+        $url = $link !== '' ? page_link((string) $link) : '';
+        return $url !== '' ? $url : null;
+    }
+
+    /** The post's page, section and title — for the link dialog (see LinkResolver). */
+    public function itemLocation(int $itemId): ?array
+    {
+        global $database;
+        // the posts table has no page_id — the section knows the page
+        $row = $database->fetchRow(
+            'SELECT s.`page_id`, p.`section_id`, p.`title`
+               FROM `{TP}mod_news_img_posts` p
+              INNER JOIN `{TP}sections` s ON s.`section_id` = p.`section_id`
+              WHERE p.`post_id` = ?',
+            [$itemId]
+        );
+        if ($row === null) {
+            return null;
+        }
+        return [
+            'page_id'    => (int) $row['page_id'],
+            'section_id' => (int) $row['section_id'],
+            'label'      => (string) $row['title'],
+        ];
     }
 
     /**

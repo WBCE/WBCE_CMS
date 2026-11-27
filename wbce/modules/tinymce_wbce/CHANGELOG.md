@@ -2,6 +2,14 @@
 
 *Changelog entries from v0.2.53 onward are written in English.*
 
+## v0.4.2 — 2026-11-27
+
+### Fixed
+- **Link dialog: news posts and other module items could not be linked** (florian, e.g. NWI). The page list delivers `[pagelink:NN]` (`ajax_pages.php`), but the link plugin only recognised `[wblinkNN]`: after picking a page it never asked for that page's items, so the second picker ("Or a specific item on this page") never appeared; an existing page link was not recognised as one either. Both formats are recognised now; an old `[wblinkNN]` link is pre-selected and written back as `[pagelink:NN]`.
+
+### Added
+- **Editing an existing item link** (`[news_img:6]`) pre-selects its page and the entry. `ajax_link_items.php?token=[dir:NN]` asks the module's provider via the new optional `LinkResolver::itemLocation()`; a provider without it answers `null` and the URL field shows the bare token as before.
+
 ## v0.4.1 — 2026-11-27
 
 ### Security
