@@ -1293,19 +1293,19 @@ function delete_page($page_id)
             }
         }
     }
-    // delete page from pages and sections tables
-    $database->deleteRow('{TP}pages', 'page_id', $page_id);
-    if ($database->hasError()) {
-        $admin->print_error($database->getError());
+    // Page row, its section rows and the renumbered sibling positions go
+    // together or not at all. The modules' delete.php files above stay
+    // outside: they may open a transaction of their own (miniform does),
+    // and PDO cannot nest them.
+    try {
+        $database->transaction(function (Database $db) use ($page_id, $parent) {
+            $db->deleteRow('{TP}pages', 'page_id', $page_id);
+            $db->deleteRow('{TP}sections', 'page_id', $page_id);
+            (new Order(TABLE_PREFIX . 'pages', 'position', 'page_id', 'parent'))->clean($parent);
+        });
+    } catch (Throwable $e) {
+        $admin->print_error($e->getMessage());
     }
-    $database->deleteRow('{TP}sections', 'page_id', $page_id);
-    if ($database->hasError()) {
-        $admin->print_error($database->getError());
-    }
-    // Include the ordering class or clean-up ordering
-    include_once WB_PATH . '/framework/class.order.php';
-    $order = new order(TABLE_PREFIX . 'pages', 'position', 'page_id', 'parent');
-    $order->clean($parent);
     // Unlink the page access file and directory
     $directory = WB_PATH . PAGES_DIRECTORY . $link;
     $filename = $directory . PAGE_EXTENSION;
