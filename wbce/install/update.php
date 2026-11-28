@@ -22,8 +22,13 @@ defined('WB_UPGRADE_SCRIPT') or define('WB_UPGRADE_SCRIPT', true);
 defined('WB_SECFORM_TIMEOUT') or define('WB_SECFORM_TIMEOUT', 7200);
 defined('WB_PATH') or define('WB_PATH', rtrim(dirname(__DIR__), '/\\'));
 
-require_once WB_PATH . '/config.php';
+// helper_functions.php first: its log_*() are the ones this script uses.
+// AddonService.php declares capture-aware ones of the same names (guarded
+// by function_exists()) and may already be loaded while config.php boots
+// (the module advisories read info.php through it) — then the unguarded
+// ones here would be a "Cannot redeclare" fatal error.
 require_once __DIR__ . '/helper_functions.php';
+require_once WB_PATH . '/config.php';
 
 // Guard anything that might be missing on very old installs
 defined('ADMIN_PATH') or 
@@ -93,9 +98,57 @@ function pathExistsExactCase(string $path): bool
     }
     return true;
 }
+
+/**
+ * Installed modules that do not work with this version as they are — listed
+ * before the update starts, which waits for the administrator to confirm.
+ *
+ *   advisories  known ones (admin/interface/module_advisories.php, 'breaks')
+ *   failures    init files that threw while this request booted (caught by
+ *               framework/initialize.php), keyed by directory: name, message
+ *   deactivate  directory => name of those the update may deactivate until
+ *               a fixed version is installed: breaks 'site', and failures
+ *
+ * Built from the installation itself in both phases — nothing of it travels
+ * in the form.
+ */
+function moduleGate(): array
+{
+    global $database;
+    $advisories = array_values(array_filter(wbceAdvisories(), fn(array $a): bool => $a['breaks'] !== ''));
+    $listed     = array_column($advisories, 'addon');
+
+    $failures = [];
+    foreach (wbceInitFailures() as $dir => $f) {
+        $info = (string) @file_get_contents(WB_PATH . '/modules/' . $dir . '/info.php');
+        $core = AddonService::readInfoVars(['module_level', 'core'], $info);
+        if (in_array($dir, $listed, true) || $core['module_level'] === 'core' || $core['core'] === true) {
+            continue; // a listed one has its own text; a core module is not for us to switch off
+        }
+        $failures[$dir] = [
+            'name'    => (string) ($database->fetchValue('SELECT `name` FROM `{TP}addons` WHERE `directory` = ?', [$dir]) ?: $dir),
+            'message' => $f['message'],
+        ];
+    }
+
+    $deactivate = [];
+    foreach ($failures as $dir => $f) {
+        $deactivate[$dir] = $f['name'];
+    }
+    foreach ($advisories as $a) {
+        if ($a['breaks'] === 'site' && $a['active']) {
+            $deactivate[$a['addon']] = $a['name'];
+        }
+    }
+
+    return ['advisories' => $advisories, 'failures' => $failures, 'deactivate' => $deactivate];
+}
+
 // ── Decide which phase to show ────────────────────────────────────────────────
 
 $confirmed = isset($_POST['backup_confirmed']) && $_POST['backup_confirmed'] === 'confirmed';
+$gate      = moduleGate();
+$gateShown = $gate['advisories'] !== [] || $gate['failures'] !== [];
 
 // ── Phase 1: Backup confirmation form ────────────────────────────────────────
 
@@ -138,6 +191,53 @@ if (!$confirmed) {
       </span>
     </div>
   </header>
+
+<?php if ($gateShown): ?>
+  <!-- Modules that do not work with this version: the update waits for the
+       confirmation below (checked again in phase 2) -->
+  <div class="card" id="module-gate">
+    <div class="card-header">
+      <div class="step-badge" style="background:linear-gradient(135deg,#f56565,#c53030)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+          <rect x="3" y="14" width="7" height="7"/><line x1="14" y1="14" x2="21" y2="21"/><line x1="21" y1="14" x2="14" y2="21"/>
+        </svg>
+      </div>
+      <div class="card-header-text">
+        <h2><?= _h($TXT['gate_heading']) ?></h2>
+        <p><?= _h($TXT['gate_subheading']) ?></p>
+      </div>
+    </div>
+    <div class="card-body">
+      <p class="gate-intro"><?= _h($TXT['gate_intro']) ?></p>
+<?php foreach ($gate['advisories'] as $a): ?>
+      <div class="update-notice update-notice-<?= $a['breaks'] === 'site' ? 'critical' : 'warn' ?>">
+        <?= wbceAdvisoryShortHtml($a, $langCode) ?>
+<?php if ($a['breaks'] === 'site'): ?>
+        <br><em><?= _h($TXT['gate_site_note']) ?></em>
+<?php endif; ?>
+      </div>
+<?php endforeach; ?>
+<?php foreach ($gate['failures'] as $f): ?>
+      <div class="update-notice update-notice-critical">
+        <strong><?= _h(sprintf($TXT['gate_failed'], $f['name'])) ?></strong><br>
+        <code><?= _h($f['message']) ?></code><br>
+        <?= _h($TXT['gate_failed_hint']) ?>
+      </div>
+<?php endforeach; ?>
+<?php if ($gate['deactivate'] !== []): ?>
+      <label class="check-label">
+        <input type="checkbox" name="modules_deactivate" value="1" form="update-form" checked>
+        <?= _h(sprintf($TXT['gate_deactivate'], implode(', ', $gate['deactivate']))) ?>
+      </label>
+<?php endif; ?>
+      <label class="check-label">
+        <input type="checkbox" name="modules_confirmed" value="confirmed" form="update-form" required>
+        <strong><?= _h($TXT['gate_confirm']) ?></strong>
+      </label>
+    </div>
+  </div>
+<?php endif; ?>
 
   <div class="card">
     <div class="card-header">
@@ -332,6 +432,15 @@ try {
     log_err('Database connection failed: ' . $e->getMessage());
     exit;
 }
+
+// ── Modules that do not work with this version (moduleGate()) ─────────────────
+// Phase 1 listed them and asked for confirmation; a POST without it (sent
+// before the list appeared, or by hand) changes nothing.
+if ($gateShown && ($_POST['modules_confirmed'] ?? '') !== 'confirmed') {
+    log_err($TXT['gate_not_confirmed']);
+    exit;
+}
+$gateDeactivate = !empty($_POST['modules_deactivate']) ? $gate['deactivate'] : [];
 
 // ── Config ────────────────────────────────────────────────────────────────────
 
@@ -814,6 +923,19 @@ foreach (glob(WB_PATH . '/modules/*/') ?: [] as $dir) {
     flush();
 }
 log_ok($MENU['MODULES'] . ": $modOk reloaded");
+
+// Modules the administrator chose to deactivate before the update started
+// (moduleGate()): 'module_off' loads none of their code. Installing a new
+// version registers the module as 'module' again (AddonService::dbRegister()).
+foreach ($gateDeactivate as $dir => $name) {
+    $database->query(
+        "UPDATE `{TP}addons` SET `type` = 'module_off' WHERE `directory` = ? AND `type` = 'module'",
+        [$dir]
+    );
+    $database->hasError()
+        ? log_warn("$name: " . $database->getError())
+        : log_warn(sprintf($TXT['gate_deactivated'], $name));
+}
 
 // ── Templates ─────────────────────────────────────────────────────────────────
 foreach (glob(WB_PATH . '/templates/*/') ?: [] as $dir) {

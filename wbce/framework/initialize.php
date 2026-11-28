@@ -87,10 +87,15 @@ require_once WB_PATH . '/framework/i18n/init.php';
 require_once WB_PATH . '/framework/functions.php';
 
 // MODULES preinit.php
+// (try/catch: see wbce_note_init_failure() — only install/update.php catches)
 foreach (wbce_get_init_files('preinit') as $_preinitFile) {
-    include $_preinitFile;
+    try {
+        include $_preinitFile;
+    } catch (Throwable $_initError) {
+        wbce_note_init_failure($_preinitFile, $_initError);
+    }
 }
-unset($_preinitFile);
+unset($_preinitFile, $_initError);
 
 
 // define DOMAIN_PROTOCOLL constant
@@ -178,9 +183,13 @@ if (wbce_session_is_admin($_SESSION['GROUPS_ID'] ?? null)) {
 // Locale is already set above — Lang::loadLanguage() calls in module init
 // files will use the correct user language.
 foreach (wbce_get_init_files('initialize') as $_initFile) {
-    include $_initFile;
+    try {
+        include $_initFile;
+    } catch (Throwable $_initError) {
+        wbce_note_init_failure($_initFile, $_initError);
+    }
 }
-unset($_initFile);
+unset($_initFile, $_initError);
 
 // SANITIZE REFERER
 SanitizeHttpReferer();
@@ -529,10 +538,19 @@ function wbce_get_init_files(string $functionType): array
     $filename  = $functionType.'.php';
     $likeValue = '%'.$functionType.'%';
 
+    // active modules only — a deactivated one ('module_off') runs no code
     $modules = $database->fetchAll(
-        "SELECT `directory` FROM `{TP}addons` WHERE `function` LIKE ?",
+        "SELECT `directory` FROM `{TP}addons` WHERE `type` = 'module' AND `function` LIKE ?",
         [$likeValue]
     );
+
+    // install/update.php: not the modules known to stop it with their init
+    // file (admin/interface/module_advisories.php, breaks 'site') — a fatal
+    // error there would end the update script before it could say why
+    if (defined('WB_UPGRADE_SCRIPT') && function_exists('wbceAdvisoryBlockedInit')) {
+        $blocked = wbceAdvisoryBlockedInit();
+        $modules = array_filter($modules, fn(array $m): bool => !in_array($m['directory'], $blocked, true));
+    }
 
     // For 'initialize': also append initialize_fe.php or initialize_be.php if present.
     // Context constants are defined before wbce_get_init_files('initialize') is called.
@@ -561,7 +579,31 @@ function wbce_get_init_files(string $functionType): array
     return $files;
 }
 
-/** 
+/**
+ * A module init file threw (undefined function or class of an API WBCE no
+ * longer has, a parse error …). Outside install/update.php the error goes
+ * on as before. In the update script it is noted instead
+ * ($GLOBALS['wbce_init_failures'], read by wbceInitFailures()): the update
+ * lists the module before it starts and can deactivate it, rather than
+ * ending with a blank page. Fatal errors that are no Throwable (a function
+ * declared twice) cannot be caught — for those there is the list in
+ * admin/interface/module_advisories.php.
+ *
+ * @throws Throwable  $e itself, unless WB_UPGRADE_SCRIPT is set
+ */
+function wbce_note_init_failure(string $file, Throwable $e): void
+{
+    if (!defined('WB_UPGRADE_SCRIPT')) {
+        throw $e;
+    }
+    $rel = str_replace('\\', '/', substr($file, strlen(WB_PATH . '/modules/')));
+    $GLOBALS['wbce_init_failures'][strtok($rel, '/')] = [
+        'file'    => 'modules/' . $rel,
+        'message' => $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')',
+    ];
+}
+
+/**
  * wbce_load_file_based_settings
  * Load file-based settings and define them as constants.
  * Called very early during initialization — before autoloader and DB

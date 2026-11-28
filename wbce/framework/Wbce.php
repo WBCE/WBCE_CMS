@@ -1137,7 +1137,7 @@ class Wbce extends SecureForm
             $modules = array_merge($modules, $this->db->fetchAll(
                 "SELECT `directory` AS `module_dir`
                  FROM `{TP}addons`
-                 WHERE `function` LIKE '%snippet%'",
+                 WHERE `type` = 'module' AND `function` LIKE '%snippet%'",
                 []
             ));
         }

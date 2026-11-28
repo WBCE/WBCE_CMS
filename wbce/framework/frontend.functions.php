@@ -35,8 +35,8 @@ if (isset($wb->link)) {
 }
 
 
-// Load Snippet Type modules into the frontend
-$snippets = $database->fetchAll("SELECT `directory` FROM `{TP}addons` WHERE `function` LIKE '%snippet%'");
+// Load Snippet Type modules into the frontend (active ones — not 'module_off')
+$snippets = $database->fetchAll("SELECT `directory` FROM `{TP}addons` WHERE `type` = 'module' AND `function` LIKE '%snippet%'");
 foreach ($snippets as $rec) {
     $file = WB_PATH . '/modules/' . $rec['directory'] . '/include.php';
     if (file_exists($file)) {

@@ -1021,12 +1021,14 @@ class AddonService
      * Extract multiple variable assignments from PHP source in one token pass.
      *
      * Sentinel: null = not found. Booleans returned as real PHP true/false.
+     * The file is read, never executed — public (static) for the update
+     * advisories, which need a module's version from disk.
      *
      * @param  string[] $search  Variable names without $ prefix
      * @param  string   $data    PHP source code
      * @return array<string, string|bool|null>
      */
-    protected function readInfoVars(array $search, string $data): array
+    public static function readInfoVars(array $search, string $data): array
     {
         $result = array_fill_keys($search, null);
         $wanted = array_flip($search);

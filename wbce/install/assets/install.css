@@ -625,6 +625,12 @@ input.wrong:focus, select.wrong:focus {
 .update-notice a    { color:#2b6cb0; }
 .update-notice-warn     { border-left-color:#dd6b20; background:#fffaf0; }
 .update-notice-critical { border-left-color:#c53030; background:#fff5f5; }
+.update-notice code { overflow-wrap:anywhere; }
+/* modules that do not work with this version — before the update starts */
+.gate-intro         { margin:0 0 14px; }
+#module-gate .check-label       { display:flex; gap:10px; align-items:flex-start; margin-top:14px;
+                                  cursor:pointer; line-height:1.5; }
+#module-gate .check-label input { margin-top:4px; flex:none; }
 .inst-done          { text-align: center;}
 .inst-btn           { display:inline-block; padding:11px 22px; 
                       border-radius:8px; font-size:14px; font-weight:600; 
