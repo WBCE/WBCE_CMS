@@ -625,6 +625,8 @@ input.wrong:focus, select.wrong:focus {
 .update-notice a    { color:#2b6cb0; }
 .update-notice-warn     { border-left-color:#dd6b20; background:#fffaf0; }
 .update-notice-critical { border-left-color:#c53030; background:#fff5f5; }
+.update-notice-notice   { border-left-color:#a0aec0; background:#f7fafc; }
+#module-recommend .update-notice:last-child { margin-bottom:0; }
 .update-notice code { overflow-wrap:anywhere; }
 /* modules that do not work with this version — before the update starts */
 .gate-intro         { margin:0 0 14px; }

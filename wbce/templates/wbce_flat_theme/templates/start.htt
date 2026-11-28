@@ -4,6 +4,7 @@
     <h2 class="page_titel">Dashboard</h2>
     
     <div class="alertbox" style="{DISPLAY_WARNING};"> {WARNING} </div>
+    <div class="wbce-advisories" style="{DISPLAY_ADVISORIES};">{MODULE_ADVISORIES}</div>
     
     <div class="fg6">
         <div id="module_pages" class="themebox dashboard" style="{DISPLAY_PAGES};">

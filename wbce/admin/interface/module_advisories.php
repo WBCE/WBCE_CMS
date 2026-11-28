@@ -4,29 +4,49 @@
  * Way Better Content Editing.
  * Visit https://wbce.org to learn more and to join the community.
  *
- * Known problems of addons with this WBCE version — the list behind the
- * update advisories (admin/interface/update_functions.php).
+ * Known problems of addons with this WBCE version, and recommended addon
+ * updates — the list behind the update advisories
+ * (admin/interface/update_functions.php).
  *
- * Shown in three places:
- *   - install/update.php, BEFORE the update: every entry with 'breaks' whose
- *     installed version is older than 'fixed'; the update only starts once
- *     the administrator has confirmed the list
+ * Shown in three places, for every entry whose installed version is older
+ * than 'fixed':
+ *   - install/update.php, BEFORE the update: entries with 'breaks' in a list
+ *     the administrator has to confirm before the update starts; the others
+ *     as "recommended module updates" (nothing to confirm)
  *   - install/update.php, after the update
  *   - the backend start page, to administrators, until the addon is updated
+ * A recommendation ('bugfix', 'recommended') can be hidden there for good
+ * ("do not show again", setting 'advisories_dismissed'); it then shows up
+ * nowhere — until a new entry for the module names a higher 'fixed'.
+ *
+ * What belongs here — the list ships with WBCE and is not updated between
+ * releases, so it has to stay short enough to be read:
+ *   - modules that stop working with this version ('breaks')
+ *   - known security holes
+ *   - bugs that damage or lose data
+ *   - errors under PHP 8.x / WBCE 1.7 that do not stop the site (warnings,
+ *     wrong output)
+ * NOT a new version that only adds features.
  *
  * One entry per module, keyed by its directory:
  *
  *   fixed     first version without the problem; older ones are affected
  *   current   version to recommend
  *   url       where to get it
- *   breaks    optional — what goes wrong with an affected version after the
- *             update; entries with it are listed before the update starts:
+ *   breaks    what goes wrong with an affected version after the update:
  *               'site'     the site or the backend stops working (blank page,
  *                          fatal error) — the update can deactivate the
  *                          module until a fixed version is installed
  *               'feature'  the module (or a part of it) stops working
- *             without 'breaks': a note after the update only (e.g. a known
- *             security hole that has nothing to do with the update)
+ *   reason    instead of 'breaks' (an entry has exactly one of the two) —
+ *             why an update is recommended:
+ *               'security'     a known security hole; critical while its
+ *                              code runs on the site
+ *               'bugfix'       a version that corrects a bug (data, PHP 8.x
+ *                              / WBCE 1.7 errors that do not stop the site)
+ *               'recommended'  anything else worth the update
+ *             the generic headline depends on it, so an entry usually needs
+ *             only 'dropped'
  *   marker    optional — what a template/droplet/filter contains when it runs
  *             the module's code on every page (searched to find where it is
  *             wired in)
@@ -38,7 +58,9 @@
  *             (for addons WBCE still ships or never shipped)
  *   texts     per language (EN required), only the keys that differ from the
  *             generic texts in wbceAdvisoryText(); usually just 'dropped':
- *             what is wrong and what the fixed version does. Placeholders:
+ *             what is wrong and what the fixed version does. Headlines:
+ *             title_critical / title_warn (breaks, security), title_notice
+ *             (bugfix, recommended), title_info (up to date). Placeholders:
  *             {name} {installed} {fixed} {current}
  *
  * Read only — never include()d by anything but wbceAdvisoryList().
@@ -84,6 +106,7 @@ return [
         'fixed'    => '0.2.5.11',   // SQL injection in class.count.php (getUTM()) closed
         'current'  => '0.2.5.12',
         'url'      => 'https://addons.wbce.org/pages/addons.php?do=item&item=85',
+        'reason'   => 'security',
         'marker'   => 'wbstats/count.php',
         'activity' => function (): ?int {
             global $database;

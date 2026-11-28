@@ -108,6 +108,9 @@ function pathExistsExactCase(string $path): bool
  *               framework/initialize.php), keyed by directory: name, message
  *   deactivate  directory => name of those the update may deactivate until
  *               a fixed version is installed: breaks 'site', and failures
+ *   recommend   listed ones without 'breaks' (security hole, corrected or
+ *               recommended version) — shown, but nothing to confirm;
+ *               security ones first
  *
  * Built from the installation itself in both phases — nothing of it travels
  * in the form.
@@ -115,7 +118,11 @@ function pathExistsExactCase(string $path): bool
 function moduleGate(): array
 {
     global $database;
-    $advisories = array_values(array_filter(wbceAdvisories(), fn(array $a): bool => $a['breaks'] !== ''));
+    $all        = wbceAdvisories();
+    $advisories = array_values(array_filter($all, fn(array $a): bool => $a['breaks'] !== ''));
+    $recommend  = array_values(array_filter($all, fn(array $a): bool => $a['breaks'] === ''));
+    $rank       = ['critical' => 0, 'warn' => 1, 'notice' => 2];
+    usort($recommend, fn(array $a, array $b): int => ($rank[$a['level']] ?? 3) <=> ($rank[$b['level']] ?? 3));
     $listed     = array_column($advisories, 'addon');
 
     $failures = [];
@@ -141,7 +148,10 @@ function moduleGate(): array
         }
     }
 
-    return ['advisories' => $advisories, 'failures' => $failures, 'deactivate' => $deactivate];
+    // one whose init file failed is already in the list to confirm
+    $recommend = array_values(array_filter($recommend, fn(array $a): bool => !isset($failures[$a['addon']])));
+
+    return ['advisories' => $advisories, 'failures' => $failures, 'deactivate' => $deactivate, 'recommend' => $recommend];
 }
 
 // ── Decide which phase to show ────────────────────────────────────────────────
@@ -211,7 +221,7 @@ if (!$confirmed) {
     <div class="card-body">
       <p class="gate-intro"><?= _h($TXT['gate_intro']) ?></p>
 <?php foreach ($gate['advisories'] as $a): ?>
-      <div class="update-notice update-notice-<?= $a['breaks'] === 'site' ? 'critical' : 'warn' ?>">
+      <div class="update-notice update-notice-<?= wbceAdvisoryTone($a) ?>">
         <?= wbceAdvisoryShortHtml($a, $langCode) ?>
 <?php if ($a['breaks'] === 'site'): ?>
         <br><em><?= _h($TXT['gate_site_note']) ?></em>
@@ -235,6 +245,30 @@ if (!$confirmed) {
         <input type="checkbox" name="modules_confirmed" value="confirmed" form="update-form" required>
         <strong><?= _h($TXT['gate_confirm']) ?></strong>
       </label>
+    </div>
+  </div>
+<?php endif; ?>
+
+<?php if ($gate['recommend'] !== []): ?>
+  <!-- Recommended module updates: nothing to confirm -->
+  <div class="card" id="module-recommend">
+    <div class="card-header">
+      <div class="step-badge" style="background:linear-gradient(135deg,#63b3ed,#3182ce)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+        </svg>
+      </div>
+      <div class="card-header-text">
+        <h2><?= _h($TXT['rec_heading']) ?></h2>
+        <p><?= _h($TXT['rec_subheading']) ?></p>
+      </div>
+    </div>
+    <div class="card-body">
+<?php foreach ($gate['recommend'] as $a): ?>
+      <div class="update-notice update-notice-<?= wbceAdvisoryTone($a) ?>">
+        <?= wbceAdvisoryShortHtml($a, $langCode) ?>
+      </div>
+<?php endforeach; ?>
     </div>
   </div>
 <?php endif; ?>
@@ -999,12 +1033,9 @@ log_ok('Settings snapshot written');
 // upgrade.js moves .update-notice out of the log, above the buttons; the log
 // line keeps the advisory in the downloaded log too
 foreach (wbceAdvisories(true) as $aAdvisory) {
-    $sTitle = strtr(
-        wbceAdvisoryText($aAdvisory['addon'], 'title_' . $aAdvisory['level'], $langCode),
-        ['{name}' => $aAdvisory['name'], '{installed}' => $aAdvisory['installed']]
-    );
-    $aAdvisory['level'] === 'info' ? log_info($sTitle) : log_warn($sTitle);
-    echo '<div class="update-notice update-notice-' . $aAdvisory['level'] . '">'
+    $sTitle = wbceAdvisoryTitle($aAdvisory, $langCode);
+    in_array($aAdvisory['level'], ['info', 'notice'], true) ? log_info($sTitle) : log_warn($sTitle);
+    echo '<div class="update-notice update-notice-' . ($aAdvisory['level'] === 'info' ? 'info' : wbceAdvisoryTone($aAdvisory)) . '">'
        . wbceAdvisoryHtml($aAdvisory, $langCode) . "</div>\n";
     flush();
 }

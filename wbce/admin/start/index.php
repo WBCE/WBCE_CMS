@@ -117,19 +117,36 @@ if ($admin->get_group_id() == 1) {
     if (varDirectoryExposure() === true) {
         $sWarning .= ($sWarning !== '' ? '<hr>' : '') . varExposureHint();
     }
-    // ... and installed addons in a version with a known problem
-    // (admin/interface/update_functions.php)
-    foreach (wbceAdvisories() as $aAdvisory) {
-        $sWarning .= ($sWarning !== '' ? '<hr>' : '') . wbceAdvisoryHtml($aAdvisory);
-    }
     // ... and a newer WBCE release on GitHub
     if (($sUpdateHint = wbceUpdateHint()) !== '') {
         $sWarning .= ($sWarning !== '' ? '<hr>' : '') . $sUpdateHint;
     }
+    // installed addons with a known problem or a recommended update
+    // (admin/interface/update_functions.php): one box each, coloured by level,
+    // below the warning box — inside it in a theme whose start.htt has no
+    // {MODULE_ADVISORIES} yet
+    // (recommendations can be hidden for good: advisory_dismiss.php)
+    $aAdvisories = wbceAdvisories(false, true);
+    $sAdvisories = wbceAdvisoryBoxesHtml($aAdvisories, '', [
+        'url'    => ADMIN_URL . '/start/advisory_dismiss.php',
+        'ftan'   => $admin->getFTAN(),
+        'hidden' => count(array_filter(array_column($aAdvisories, 'dismissed'))),
+    ]);
+    if ($sAdvisories !== '') {
+        I::insertJsFile(ADMIN_URL . '/start/advisories.js', 'BODY BTM-');
+    }
+    if (strpos((string) file_get_contents($admin->correct_theme_source('start.htt')), '{MODULE_ADVISORIES}') === false) {
+        $sWarning   .= ($sWarning !== '' && $sAdvisories !== '' ? '<hr>' : '') . $sAdvisories;
+        $sAdvisories = '';
+    }
     $template->set_var('DISPLAY_WARNING', $sWarning !== '' ? 'display:block;' : 'display:none;');
     $template->set_var('WARNING', $sWarning);
+    $template->set_var('DISPLAY_ADVISORIES', $sAdvisories !== '' ? 'display:block;' : 'display:none;');
+    $template->set_var('MODULE_ADVISORIES', $sAdvisories);
 } else {
     $template->set_var('DISPLAY_WARNING', 'display:none;');
+    $template->set_var('DISPLAY_ADVISORIES', 'display:none;');
+    $template->set_var('MODULE_ADVISORIES', '');
 }
 
 // Insert "Add-ons" section overview (pretty complex compared to normal)
