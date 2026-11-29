@@ -865,6 +865,11 @@ input[switch] + label {
   position: relative;
   font-family: inherit;
   transition: var(--switch-transition);
+  /* a control, not text: a click must not leave a text caret or a
+     selection on it (visible with caret browsing / double clicks) */
+  -webkit-user-select: none;
+  user-select: none;
+  caret-color: transparent;
 }
 
 input[switch] + label:before {
@@ -979,7 +984,13 @@ input[switch] + label.labeled:after {
   transition: var(--switch-transition);
 }
 
-/* checked: Knob */
+/* checked: knob to the right, text to the left (padding mirrored — the
+   narrow side always belongs to the knob). Like the plain switch, whose
+   knob moves from --switch-knob-pos-off to -on. */
+input[switch]:checked + label.labeled {
+  flex-direction: row-reverse;
+  padding: 0.22rem 0.3rem 0.22rem 0.7rem;
+}
 input[switch]:checked + label.labeled:before {
   left: auto;
   box-shadow: var(--switch-knob-shadow);
