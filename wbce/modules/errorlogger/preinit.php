@@ -47,7 +47,16 @@ class WBCE_Error
         set_error_handler(array($this, 'scriptError'));
         set_exception_handler(array($this, 'exceptionError'));
         //register_shutdown_function(array($this, 'shutdown'));
-		 $this->url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'];
+        // What was called, written once before the first error. Without a web
+        // server (PHPUnit, dev-tools/headless.php, cron) there is no
+        // HTTP_HOST/REQUEST_URI: reading them anyway logged two warnings and a
+        // bare "http://" on every CLI run — the script name says more.
+        if (PHP_SAPI === 'cli' || !isset($_SERVER['HTTP_HOST'])) {
+            $this->url = 'CLI: ' . implode(' ', array_map('strval', $_SERVER['argv'] ?? [$_SERVER['SCRIPT_NAME'] ?? '?']));
+        } else {
+            $this->url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://'
+                . $_SERVER['HTTP_HOST'] . ($_SERVER['REQUEST_URI'] ?? '');
+        }
     }
 
     public function scriptError($errno, $errstr, $errfile, $errline)
