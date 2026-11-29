@@ -5,5 +5,5 @@
         <h1>{{ L_('SEARCH:MENU_' ~ active|upper) }}</h1>
         <div class="wss-crumb">{{ L_('SEARCH:CRUMB_' ~ active|upper) }}</div>
     </div>
-    {% if docs_url %}<a href="{{ docs_url|e }}" class="wss-docs-link" data-wss="md-popup" target="_blank" rel="noopener">{{ L_('SEARCH:DOCS') }}</a>{% endif %}
+    {% if docs_url %}<a href="{{ docs_url|e }}" class="button wss-docs-link" data-wss="md-popup" target="_blank" rel="noopener"><i class="fa fa-book"></i> {{ L_('SEARCH:DOCS') }}</a>{% endif %}
 </div>

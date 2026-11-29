@@ -3,7 +3,7 @@
 ## 0.6.2 (2026-11-27) — Christian M. Stefan
 
 ### Added
-- "Documentation" link in the admin tool's page header (every tab): opens
+- "Documentation" button (book icon) in the admin tool's page header (every tab): opens
   the module's documentation in the MarkdownWbce reader (core module), one
   tab each for the overview (README), semi-config help, "Making modules
   searchable" (SEARCH_INDEX_HOWTO.md) and the developer reference
