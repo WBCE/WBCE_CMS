@@ -33,7 +33,10 @@
             });
         });
 
-        $input.on("keyup", function() {
+        // "input", not "keyup": also a paste, dictation, the "✕" clear button
+        // (it dispatches 'input') and Android on-screen keyboards, whose key
+        // events are unreliable, change the filter
+        $input.on("input", function() {
             var value = $(this).val().trim();
             var lowerValue = value.toLowerCase();
             var visibleCount = 0; // Global counter for this search

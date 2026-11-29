@@ -17,7 +17,7 @@ if (defined('WB_PATH') == false) {
 
 $module_directory   = 'errorlogger';
 $module_name        = 'Errorlog viewer';
-$module_version     = '2.0.0';
+$module_version     = '2.0.1';
 $module_function    = 'tool, preinit, initialize';
 $module_platform    = '1.7.0';
 $module_author      = 'Ruud Eisinga - Dev4me, Christian M. Stefan';
@@ -29,6 +29,12 @@ $module_level       = 'core';
 
 /**
  * DEVELOPMENT HISTORY (Change Log):
+ *
+ * v.2.0.1 2026-11-29 Christian M. Stefan
+ *         [!] CLI runs (PHPUnit, dev-tools/headless.php, cron) no longer log
+ *             "Undefined array key HTTP_HOST/REQUEST_URI" plus a bare
+ *             "[Visitor Request] http://" — preinit.php records
+ *             "CLI: <script and arguments>" instead of a URL.
  *
  * v.2.0.0 2026-09-08 Christian M. Stefan
  *         [+] CodeVet tab: surfaces framework/CodeVet.php's audit log

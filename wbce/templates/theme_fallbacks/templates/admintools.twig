@@ -174,13 +174,18 @@ $(document).ready(function() {
     //  Search filter
     // -----------------------------------------------------------------
     {% if cfg.show_search is defined and cfg.show_search %}
-    $('#AdminToolsFilter').cpFilterDivs({
+    var $filter = $('#AdminToolsFilter').cpFilterDivs({
         inputField:     "#AdminToolsFilter",
         container:      "#link_cards",
         filterSelector: ".link-card",
         textSelector:   ".link-card__title, .link-card__meta",
         txtNoResults:   "{{ L_('TEXT:NO_RESULTS') }}"
-    }).focus();
+    });
+    // Type-to-search only where there is a mouse: on a touch device the
+    // focus opens the on-screen keyboard over the tools (forum, Slugger).
+    if (window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        $filter.focus();
+    }
     {% endif %}
 });
 </script>

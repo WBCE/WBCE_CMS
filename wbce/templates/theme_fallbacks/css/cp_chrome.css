@@ -16,7 +16,7 @@ section.cp-main {
 
 .cp-main h2{
     font-size: 1.3em;
-    color: var(--blue-2);
+    color: var(--blue-4);   /* 4.33:1 on --surface3 (large text: 3:1); --blue-2 was 2.48 */
     font-weight: 600;
     background-color: transparent;
     
@@ -846,8 +846,25 @@ table.cp-filemode tbody th {
 /* ============================================
    Checkbox Switches
    ============================================ */
-input[switch] {
-  display: none;
+/* Hidden but focusable: display:none took the switch out of the tab order
+   (no keyboard, no screen reader). Without top/left the input keeps its
+   place in the flow, so focusing it never scrolls the page elsewhere. */
+input[switch],
+input[type="radio"].switch-radio {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  pointer-events: none;
+}
+
+input[switch]:focus-visible + label {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 input[switch] + label {
@@ -1032,9 +1049,8 @@ input[switch=bool]:checked + label.labeled {
   --seg-item-radius:  4px;
 }
 
-input[type="radio"].switch-radio {
-  display: none;
-}
+/* input[type="radio"].switch-radio is hidden together with input[switch]
+   (see "Checkbox Switches"): focusable, so :focus-visible below works */
 
 .radio-switch-group,
 :has(> input[type="radio"].switch-radio) {
@@ -1696,5 +1712,37 @@ code, tt, var, kbd {
         input[type="password"], input[type="number"], select, textarea),
     .cp-card-main .cp-setting-value > .ws-el {
         max-width: 100%;
+    }
+}
+
+
+/* ── Accessibility helpers ─────────────────────────────────────── */
+
+/* Text for screen readers only, e.g. the heading of an action column or
+   the label of an icon-only button: <span class="sr-only">Delete</span> */
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* Less motion where the system asks for it. Only what moves: the sliding
+   switch knob, the segments, the toast flying in. Fades (alert boxes,
+   row highlights) and the loading spinner stay. */
+@media (prefers-reduced-motion: reduce) {
+    input[switch] + label,
+    input[switch] + label:before,
+    input[switch] + label:after,
+    input[type="radio"].switch-radio + label {
+        transition: none;
+    }
+    .toast {
+        animation: none;
     }
 }
