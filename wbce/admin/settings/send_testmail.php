@@ -27,15 +27,32 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST'
     if ($_SERVER['REQUEST_METHOD'] === 'POST') BackendAjax::denyIfAjax(BackendAjax::TOKEN_EXPIRED);
     $message = L_('MESSAGE:GENERIC_SECURITY_ACCESS');
 } else {
-    $ok = (new Accounts())->sendEmail(SERVER_EMAIL, [
+    // Release the session before talking to the mail server: a server that
+    // does not answer would otherwise hold the session lock, and every
+    // other request of this login (saving the settings …) waits for it.
+    session_write_close();
+    $started = microtime(true);
+    $result = (new Accounts())->sendEmail(SERVER_EMAIL, [
         'LOGIN_WEBSITE_TITLE'         => WEBSITE_TITLE,
         'WBMAILER_DEFAULT_SENDERNAME' => WBMAILER_DEFAULT_SENDERNAME,
         'SERVER_EMAIL'                => SERVER_EMAIL,
         'WB_URL'                      => WB_URL,
         'DATE'                        => (new DateTimeImmutable('now', new DateTimeZone(DEFAULT_TIMEZONE_NAME)))->format('d-m-Y'),
         'TIME'                        => (new DateTimeImmutable('now', new DateTimeZone(DEFAULT_TIMEZONE_NAME)))->format('H:i:s'),
-    ], 'testmail') == true;
-    $message = sprintf(L_($ok ? 'MESSAGE:TESTMAIL_SUCCESS' : 'MESSAGE:TESTMAIL_FAILURE'), SERVER_EMAIL);
+    ], 'testmail');
+    // true, or the error text — "== true" counted every error as sent
+    $ok = ($result === true);
+    if ($ok) {
+        $message = sprintf(L_('MESSAGE:TESTMAIL_SUCCESS'), SERVER_EMAIL);
+    } elseif (microtime(true) - $started >= 14) {
+        // ran into the Mailer's time limit (15 s): the server took the
+        // connection but never answered — mostly encryption and port do not
+        // match (STARTTLS on 465). Judged by time: PHPMailer's error text
+        // is translated, a search for "connect()" fails in other languages.
+        $message = L_('MESSAGE:TESTMAIL_TIMEOUT');
+    } else {
+        $message = sprintf(L_('MESSAGE:TESTMAIL_FAILURE'), SERVER_EMAIL);
+    }
 }
 
 http_response_code($ok ? 200 : 422);

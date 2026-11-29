@@ -96,7 +96,12 @@ class Mailer extends PHPMailer
         //  set default mail formats
         // ***************************
         $oMailer->set('WordWrap', 80);
-        $oMailer->set('Timeout', 30);
+        // 15 s to connect and 15 s per server reply. Timelimit (SMTP reads)
+        // was PHPMailer's 300 s: with STARTTLS on port 465 the connection
+        // stands but no greeting comes, and the request hung for five
+        // minutes — longer than most proxy/FPM limits (a bare 504).
+        $oMailer->set('Timeout', 15);
+        $oMailer->getSMTPInstance()->Timelimit = 15;
         $oMailer->set('CharSet', defined('DEFAULT_CHARSET') ? DEFAULT_CHARSET : 'utf-8');
         $oMailer->SetLanguage((defined("LANGUAGE") ? strtolower(LANGUAGE) : 'en'), "language");
         $oMailer->IsHTML();   // Sets message type to HTML or plain.

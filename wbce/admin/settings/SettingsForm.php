@@ -533,6 +533,16 @@ final class SettingsForm
                 $errors[$name] = L_('MESSAGE:SETTINGS_REQUIRED_FIELD');
             }
         }
+
+        // The two standard ports belong to one method each: STARTTLS on 465
+        // (or SMTPS on 587) hangs until the time limit and fails. Other
+        // ports (2525 …) stay free.
+        $secure = strtoupper($effective('wbmailer_smtp_secure'));
+        $port   = $effective('wbmailer_smtp_port');
+        if (!isset($errors['wbmailer_smtp_port'])
+            && (($secure === 'TLS' && $port === '465') || ($secure === 'SSL' && $port === '587'))) {
+            $errors['wbmailer_smtp_port'] = L_('MESSAGE:SETTINGS_SMTP_PORT_MISMATCH');
+        }
     }
 
     /** Never the administrators group; a non-admin only a group within his
