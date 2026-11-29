@@ -1373,6 +1373,12 @@ div.pages_list table tr:hover {
 .form_submit {
     width: 99%;
 }
+/* the layout table grew with its widest unbreakable content, so the whole
+   page scrolled sideways and overflow-x wrappers inside the tools never
+   got narrower; fixed layout takes the width from the page */
+#former_positioning_table {
+    table-layout: fixed;
+}
 
 .pdng {
     padding: 2%;
@@ -1628,8 +1634,9 @@ form.advanced-options {
     --card-bg-hover: #3c4150;
     --card-text: #ffffff;
     --muted: #e5e9ef;
-    --accent: #5c8dc0;
-    --accent-h: #5683b2;
+    /* same hue, darkened to WCAG AA: link colour, active sub-tab, white text on it */
+    --accent: #3e6ea1;     /* 5.32:1 on white, 4.61 on --surface3 for code (was #5c8dc0, 3.48) */
+    --accent-h: #3f638a;   /* 6.24:1 on white, darker than --accent for hover (was #5683b2, 3.97) */
     --font-mono: 'JetBrains', 'DejaVue', "Liberation Mono", monospace;
 }
 
@@ -1693,7 +1700,7 @@ form.advanced-options {
     font-size: .65rem;
     margin: 0 0 6px;
     font-style: italic;
-    color: #98caff;
+    color: #b8daff;   /* 4.74:1 on --card-bg (was #98caff, 4.00) */
     font-family: var(--font-mono);
 }
 
