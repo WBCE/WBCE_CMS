@@ -25,10 +25,11 @@
     --surface2: #fefefe;
     --surface3: #eceff4;
 
-    /* Text */
+    /* Text — contrast (WCAG AA 4.5:1) on --surface and --surface3:
+       dim 6.47 / 5.62, muted 5.18 / 4.50 (were 4.66 / 4.04 and 2.69 / 2.34) */
     --text:       #1e2530;
-    --text-dim:   #6b7585;
-    --text-muted: #929faf;
+    --text-dim:   #555f6d;
+    --text-muted: #636e7c;
 
     /* Borders */
     --border:   #dde1e8;
@@ -41,9 +42,9 @@
     --font-mono: 'Proggy', 'JetBrains', 'DejaVue', "Liberation Mono", monospace;
 
     /* Status */
-    --success:    #3a7d44;
+    --success:    #336f3c;   /* 4.98:1 on --success-bg (was #3a7d44, 4.13) */
     --success-bg: #d6f0db;
-    --warning:    #c07a10;
+    --warning:    #9a6008;   /* 4.67:1 on --warning-bg, 5.18 on white (was #c07a10, 3.14 / 3.48) */
     --warning-bg: #fef3cd;
     --danger:     #b02a37;
     --danger-bg:  #f8d7da;
@@ -138,7 +139,7 @@ nav.cp-subtabs a:hover {
 }
 nav.cp-subtabs a.sel,
 nav.cp-subtabs a.tab-active {
-    color: var(--accent);
+    color: var(--accent-h);   /* text: 5.80:1 on white; --accent only 4.19 */
     border-bottom-color: var(--accent);
 }
 nav.cp-subtabs .cp-subtab-count {
@@ -429,10 +430,10 @@ span.cp-label {
 /* ── Edit-link name column ─────────────────────────────────────── */
 
 .edit-link-name a {
-    color: var(--accent);
+    color: var(--accent-h);   /* 5.80:1 on white; --accent only 4.19 */
 }
 .edit-link-name a:hover {
-    color: var(--accent-h);
+    color: var(--blue-5);
 }
 
 
@@ -446,7 +447,7 @@ span.cp-label {
     color: #fff;
 }
 .button.ico-save{
-   background:  #4db34e
+   background:  #378538   /* white text 4.59:1 (was #4db34e, 2.67) */
 }
 .button.ico-save:hover,
 .button.ico-add:hover,
@@ -455,7 +456,7 @@ span.cp-label {
     color: #fff;
 }
 .button.ico-save:hover{
-  background:   #409640
+  background:   #2f7d33   /* 5.12:1 (was #409640, 3.71) */
 }
 
 /* Ghost / secondary */
