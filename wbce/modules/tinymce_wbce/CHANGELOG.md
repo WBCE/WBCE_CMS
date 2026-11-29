@@ -2,6 +2,14 @@
 
 *Changelog entries from v0.2.53 onward are written in English.*
 
+## v0.4.3 — 2026-11-29
+
+### Changed
+- **Link dialog: the item picker ("Or a specific item on this page") is a wbeSelect** like the page picker above it, with search and the item's id as a badge in front of its title. Its "×" clears the pick and puts the page's own `[pagelink:NN]` back into the URL field (before, emptying the pick left the item token there).
+
+### Fixed
+- **Clicking the item picker after choosing a page opened the page list again** and picked a page under the mouse. The page picker's search field stayed, invisible, on top of the field below it once its list had been open — a bug in `include/wbeSelect/wbeSelect.js` with `fixedDropdown`, fixed there: closing the list releases the field's fixed position, and a delayed positioning call no longer pins it again after the list closed.
+
 ## v0.4.2 — 2026-11-27
 
 ### Fixed

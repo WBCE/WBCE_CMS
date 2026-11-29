@@ -1112,6 +1112,10 @@
         // ── FIXED-POSITION DROPDOWN (escapes a scrolling/clipping host) ──────────
 
         #positionFixedDropdown() {
+            // #showDropdown() calls this from a setTimeout — when the list was
+            // closed in between (a pick, a blur), positioning now would pin the
+            // invisible search input again after #hideDropdown() released it.
+            if (!this.containerElement.classList.contains('ws--open')) return;
             const rect = this.containerElement.getBoundingClientRect();
             // Plain style assignment loses to any `!important` rule in a stylesheet
             // — and there IS one further down wbeSelect.css:
@@ -1211,6 +1215,15 @@
                 window.removeEventListener('resize', this.#fixedReposHandler);
                 window.removeEventListener('scroll', this.#fixedReposHandler);
                 this.#fixedReposHandler = null;
+            }
+            // fixedDropdown: #positionFixedDropdown() pins the single-mode search
+            // input below the widget with !important, which beats the stylesheet's
+            // `.ws--single.ws--hidden .ws-inp { left: -10000px }`. Left in place,
+            // the closed (opacity:0) input keeps covering whatever lies below the
+            // widget and takes its clicks — in the tinymce link dialog, the item
+            // picker under the page picker re-opened the page list instead.
+            if (this.options.fixedDropdown) {
+                ['position', 'top', 'left', 'width', 'bottom'].forEach((p) => this.inputElement.style.removeProperty(p));
             }
         }
 
