@@ -76,13 +76,12 @@ if ($iUserID = $oAccounts->userIdFromConfirmcode($sConfirmationID)) {
         if ($checkSend === true) {
             header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=manager_approval_feedback");
         } else {
-            header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=wrong_inputs&mail_err=" . $checkSend);
+            header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=wrong_inputs&mail_err=" . rawurlencode((string) $checkSend));
         }
     } else {
         $sMailFrom = SERVER_EMAIL;
         $sMailTo = $aUser['email'];
         $sEmailSubject = '';
-        $sErrorMessage = $MESSAGE['GENERIC_ISSUE_MESSAGE'];
 
         $sConfirmTimeout = (string)(time() + 86400); // now + 24hours
         // new random code and an independent checksum, as in form_signup.php
@@ -125,13 +124,12 @@ if ($iUserID = $oAccounts->userIdFromConfirmcode($sConfirmationID)) {
             // Send email to user and provide him with his login details
             // Prepare vars for E-Mail to user
             $sEmailTemplateName = 'welcome_login_info';
-            $sErrorMessage = $MESSAGE['FORGOT_PASS_CANNOT_EMAIL'];
 
             $checkSend = $oAccounts->sendEmail($sMailTo, $aTokenReplace, $sEmailTemplateName, $sEmailSubject);
             if ($checkSend === true) {
                 header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=login_details_just_sent");
             } else {
-                $oAccounts->print_error($sErrorMessage . ' err[' . $checkSend . ']', $js_back, false);
+                header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=wrong_inputs&mail_err=" . rawurlencode((string) $checkSend));
             }
         } else {
             // Send email to AccountsManager so he can confirm new user
@@ -147,10 +145,11 @@ if ($iUserID = $oAccounts->userIdFromConfirmcode($sConfirmationID)) {
             if ($checkSend === true) {
                 header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=manager_confirm_new_signup");
             } else {
-                $oAccounts->print_error($sErrorMessage . ' err[' . $checkSend . ']', $js_back, false);
+                header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=wrong_inputs&mail_err=" . rawurlencode((string) $checkSend));
             }
         }
     }
 } else {
-    header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=wrong_inputs");
+    // unknown or expired code: no user, so the language from the link
+    header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sAutoLanguage . "&switch=wrong_inputs");
 }
