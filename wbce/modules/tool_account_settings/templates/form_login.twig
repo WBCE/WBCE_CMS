@@ -40,7 +40,7 @@
 </form>
 <p><a href="{{ constant('FORGOT_URL') }}">{{ L_('TEXT:FORGOTTEN_DETAILS') }}</a> 
 {% if constant("FRONTEND_SIGNUP") %}
-   | <a href="{{ constant('SIGNUP_URL') }}">{{ L_('TEXT:SIGNUP') }}</a>
+   | <a href="{{ SIGNUP_LINK|default(constant('SIGNUP_URL')) }}">{{ L_('TEXT:SIGNUP') }}</a>
 {% endif %}
 </p>
 <script type="text/javascript">

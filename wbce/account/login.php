@@ -25,12 +25,12 @@ $oAccounts->loadLanguages();
 $requestMethod = '_' . strtoupper($_SERVER['REQUEST_METHOD']);
 $sRedirect = strip_tags(isset(${$requestMethod}['redirect']) ? ${$requestMethod}['redirect'] : '');
 $sRedirect = ((isset($_SERVER['HTTP_REFERER']) && empty($sRedirect)) ? $_SERVER['HTTP_REFERER'] : $sRedirect);
-// Reject any redirect that does not start with WB_URL — prevents both XSS injection and Open Redirect.
+// Only targets on this website — prevents Open Redirect (Accounts::returnPath()).
 // HTTP_REFERER is also covered here since it goes through the same variable.
-if (!empty($sRedirect) && strpos($sRedirect, WB_URL) !== 0) {
-    $sRedirect = '';
-}
-$sRedirect = ($sRedirect != '') ? $sRedirect : WB_URL . ((INTRO_PAGE) ? PAGES_DIRECTORY : '') . '/index.php';
+$sReturnPath = Accounts::returnPath((string) $sRedirect);
+// "New account" in the login form leads back here after the signup, too
+Accounts::rememberReturnPath($sReturnPath);
+$sRedirect = ($sReturnPath !== '') ? WB_URL . $sReturnPath : WB_URL . ((INTRO_PAGE) ? PAGES_DIRECTORY : '') . '/index.php';
 $_SESSION['HTTP_REFERER'] = str_replace(WB_URL, '', $sRedirect);
 
 if ($oAccounts->is_authenticated() == true) {

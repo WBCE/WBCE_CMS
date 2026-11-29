@@ -32,8 +32,17 @@ if ($iSignupGroupID !== 0 && !(new GroupManager())->isValidSignupGroup((string) 
 }
 $iUserID = isset($_SESSION['USER_ID']) ? (int)$_SESSION['USER_ID'] : 0;
 
-// Work out redirect_url (either root index.php or intro page in pages/index.php)
-$sRedirect = WB_URL . ((INTRO_PAGE) ? PAGES_DIRECTORY : '') . '/index.php';
+// Return target ("?redirect=", e.g. an order page): kept in the session for
+// the signup form, which stores it with the new account — the login link in
+// the mail with the access data leads back there (Accounts::loginUrl()).
+// Without one, a target remembered by login.php stays.
+if (isset($_GET['redirect']) && is_string($_GET['redirect'])) {
+    Accounts::rememberReturnPath(Accounts::returnPath($_GET['redirect']));
+}
+
+// Work out redirect_url (the return target, else root index.php or intro page in pages/index.php)
+$sReturnPath = Accounts::rememberedReturnPath();
+$sRedirect = $sReturnPath !== '' ? WB_URL . $sReturnPath : WB_URL . ((INTRO_PAGE) ? PAGES_DIRECTORY : '') . '/index.php';
 
 // Do not show signup form if no FRONTEND_SIGNUP was defined or user already logged-in
 if ($iSignupGroupID === 0 || $iUserID != 0) {

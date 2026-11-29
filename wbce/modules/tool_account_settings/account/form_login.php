@@ -38,6 +38,8 @@ $aToTwig = array(
     'USERNAME_FIELD' => $sUsernameField,
     'PASSWORD_FIELD' => $sPasswordField,
     'REDIRECT_URL'   => h($oLogin->getRedirectUrl()),
+    // "New account" carries the return target on (account/signup.php)
+    'SIGNUP_LINK'    => h(Accounts::signupUrl(Accounts::rememberedReturnPath())),
     'MESSAGE_BOX'    => $oLogin->renderMessages(),
     'CAPTCHA'        => $oLogin->getCaptchaHtml(),
 );

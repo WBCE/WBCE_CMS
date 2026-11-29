@@ -622,6 +622,7 @@ $newDbFields = [
     ['{TP}groups',           'default_module',      "VARCHAR(64)  NOT NULL DEFAULT '' AFTER `template_permissions`"],
     ['{TP}sections',         'modified_when',       "INT          NOT NULL DEFAULT 0 AFTER `namesection`"],
     ['{TP}sections',         'modified_by',         "INT          NOT NULL DEFAULT 0 AFTER `modified_when`"],
+    ['{TP}users',            'signup_redirect',     "VARCHAR(1000) NOT NULL DEFAULT ''"],
 ];
 // DB field additions — uses Database::fieldExists() / addField()
 $fldNum = $fldAdd = $fldErr = 0;

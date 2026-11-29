@@ -121,6 +121,9 @@ if(isset($_POST['signup_form_sent'])){
         $sEmail       = $email;
         $sGroupsID    = $groups_id;
         $sPassword    = $oAccounts->GenerateRandomPassword(); // generate password
+        // where the visitor came from (account/signup.php, login.php): stored
+        // with the account, because the mail may be opened in another browser
+        $sReturnPath  = Accounts::rememberedReturnPath();
         $aInsertUser = array(
             'group_id'         => $sGroupsID,
             'groups_id'        => $sGroupsID,
@@ -133,7 +136,8 @@ if(isset($_POST['signup_form_sent'])){
             'signup_checksum'  => date("Y-m-d H:i:s", time()),
             'signup_timestamp' => time(),
             'signup_confirmcode' => 'signup gid: '.$sGroupsID,
-        ); 	 		
+            'signup_redirect'  => $sReturnPath,
+        );
         $database->insertRow('{TP}users', $aInsertUser);
 
         if ($database->hasError()) {
@@ -173,8 +177,8 @@ if(isset($_POST['signup_form_sent'])){
             // turned the confirmation into the manager's approval
             'CONFIRMATION_LINK'    => $oAccounts->genEmailLinkFromUrl($sConfirmationUrl.'&mng=0'),
             'CONFIRMATION_TIMEOUT' => date("Y-m-d H:i:s", $sConfirmTimeout), 
-            'LOGIN_URL'            => ACCOUNT_URL . '/login.php'
-        );	
+            'LOGIN_URL'            => Accounts::loginUrl($sReturnPath)
+        );
         
         // prepare DB upsertRow array
         $aUpdateUser = array(
@@ -218,7 +222,8 @@ if(isset($_POST['signup_form_sent'])){
         // ///////////////////////////////
         $sLocPfX = ACCOUNT_URL ."/signup_continue_page.php?lc=".$sLC."&switch=";
         $checkSend = $oAccounts->sendEmail($sMailTo, $aTokenReplace, $sEmailTemplateName, $sEmailSubject);
-        if ($checkSend === true) {		
+        unset($_SESSION[Accounts::RETURN_SESSION_KEY]);   // stored with the account now
+        if ($checkSend === true) {
             header("Location: " . $sLocPfX . $sOnScreenSwitch);	
         } else {
             header("Location: " . $sLocPfX ."wrong_inputs&sEmailTemplateName:".$sEmailTemplateName."&mail_err=".$checkSend);	
@@ -273,3 +278,6 @@ if (!$database->fieldExists('{TP}users', 'signup_timestamp'))
 
 if (!$database->fieldExists('{TP}users', 'gdpr_check'))
     $database->addField('{TP}users', 'gdpr_check', "INT(1) NOT NULL DEFAULT '0'");
+
+if (!$database->fieldExists('{TP}users', 'signup_redirect'))
+    $database->addField('{TP}users', 'signup_redirect', "VARCHAR(1000) NOT NULL DEFAULT ''");

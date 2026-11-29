@@ -23,9 +23,76 @@ defined('ACCOUNT_TOOL_PATH') or define('ACCOUNT_TOOL_PATH', WB_PATH . '/modules/
 
 class Accounts extends Frontend
 {
+    /** Session key: the return target, from login/signup to the signup form. */
+    public const RETURN_SESSION_KEY = 'SIGNUP_REDIRECT';
+
     public string $accountAdminPath = '';
     public array  $cfg              = [];
     public string $cfgFile          = '';
+
+    /**
+     * Validate a return target for login and signup ("?redirect=").
+     *
+     * Only addresses on this website count: WB_URL followed by "/" or "?"
+     * (a plain prefix check would let "https://example.com.evil.net" pass
+     * for WB_URL "https://example.com"). Returns the part after WB_URL —
+     * "/pages/abo.php?abo=3" — or '' for anything else. The path is what
+     * gets stored; WB_URL is put in front again when it is used, so a
+     * stored target survives a change of domain.
+     */
+    public static function returnPath(string $url): string
+    {
+        $url = trim($url);
+        if ($url === '' || strlen($url) > 1000 || preg_match('/[\x00-\x1F\x7F\\\\]/', $url)) {
+            return '';
+        }
+        if (strncmp($url, WB_URL, strlen(WB_URL)) !== 0) {
+            return '';
+        }
+        $path = substr($url, strlen(WB_URL));
+        if ($path === '') {
+            return '/';
+        }
+        return ($path[0] === '/' || $path[0] === '?') ? $path : '';
+    }
+
+    /** LOGIN_URL, with a return target (a path from returnPath()) if given. */
+    public static function loginUrl(string $returnPath = ''): string
+    {
+        return LOGIN_URL . ($returnPath !== '' ? '?redirect=' . rawurlencode(WB_URL . $returnPath) : '');
+    }
+
+    /** SIGNUP_URL, with a return target (a path from returnPath()) if given. */
+    public static function signupUrl(string $returnPath = ''): string
+    {
+        return SIGNUP_URL . ($returnPath !== '' ? '?redirect=' . rawurlencode(WB_URL . $returnPath) : '');
+    }
+
+    /**
+     * Remember a return target for the signup form. The account pages
+     * themselves (login, signup, confirmation …) are no target: after
+     * signing up, the way back there leads nowhere.
+     */
+    public static function rememberReturnPath(string $returnPath): void
+    {
+        $accountPath = substr(ACCOUNT_URL, strlen(WB_URL)) . '/';
+        if ($returnPath === '' || $returnPath === '/' || str_starts_with($returnPath, $accountPath)) {
+            return;
+        }
+        $_SESSION[self::RETURN_SESSION_KEY] = $returnPath;
+    }
+
+    /** The return target remembered for the signup form, '' if none. */
+    public static function rememberedReturnPath(): string
+    {
+        return self::storedReturnPath((string) ($_SESSION[self::RETURN_SESSION_KEY] ?? ''));
+    }
+
+    /** A stored return path (session, users.signup_redirect) checked again; '' if none or invalid. */
+    public static function storedReturnPath(string $path): string
+    {
+        return $path === '' ? '' : self::returnPath(WB_URL . $path);
+    }
 
     /** Boot: locate config INI and populate $this->cfg. */
     public function __construct()

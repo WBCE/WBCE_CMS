@@ -33,6 +33,10 @@ if ($iUserID = $oAccounts->userIdFromConfirmcode($sConfirmationID)) {
     $sLC = $aUser['language'];
     $sLC = ($sLC == '') ? $sAutoLanguage : $sLC;
 
+    // Login link in the mails: back to where the signup started (stored by
+    // form_signup.php; checked again, it comes from the database)
+    $sLoginUrl = Accounts::loginUrl(Accounts::storedReturnPath((string) ($aUser['signup_redirect'] ?? '')));
+
     // Generate password
     $sNewPasswordRaw = $oAccounts->GenerateRandomPassword();
     $sNewPasswordEnc = $oAccounts->doPasswordEncode($sNewPasswordRaw);
@@ -68,7 +72,7 @@ if ($iUserID = $oAccounts->userIdFromConfirmcode($sConfirmationID)) {
             'LOGIN_PASSWORD' => $sNewPasswordRaw,
             'LOGIN_WEBSITE_TITLE' => WEBSITE_TITLE,
             'SUPPORT_EMAIL' => $oAccounts->cfg['support_email'],
-            'LOGIN_URL' => ACCOUNT_URL . '/login.php',
+            'LOGIN_URL' => $sLoginUrl,
         );
 
         // Try sending the 'welcome_login_info' Mail to User
@@ -100,7 +104,7 @@ if ($iUserID = $oAccounts->userIdFromConfirmcode($sConfirmationID)) {
             // same zone as SIGNUP_DATE (was UTC, an offset away from it)
             'CONFIRMATION_TIMEOUT' => (new DateTimeImmutable('@' . $sConfirmTimeout))
                 ->setTimezone(new DateTimeZone(DEFAULT_TIMEZONE_NAME))->format('Y-m-d H:i:s'),
-            'LOGIN_URL' => ACCOUNT_URL . '/login.php',
+            'LOGIN_URL' => $sLoginUrl,
             'SUPPORT_EMAIL' => $oAccounts->cfg['support_email'],
             'APPROVAL_LINK' => $oAccounts->genEmailLinkFromUrl($sConfirmationUrl . '&mng=1&sum=' . $sCheckSum),
             'CONFIRMATION_LINK' => $oAccounts->genEmailLinkFromUrl($sConfirmationUrl . '&mng=0'),

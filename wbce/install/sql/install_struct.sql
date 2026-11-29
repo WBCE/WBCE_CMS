@@ -123,6 +123,7 @@ CREATE TABLE IF NOT EXISTS `{TP}users` (
   `signup_timestamp`   INT          NOT NULL DEFAULT 0,
   `signup_timeout`     INT          NOT NULL DEFAULT 0,
   `signup_confirmcode` VARCHAR(64)  NOT NULL DEFAULT '',
+  `signup_redirect`    VARCHAR(1000) NOT NULL DEFAULT '',
   PRIMARY KEY (`user_id`)
 ){TABLE_ENGINE};
 --
