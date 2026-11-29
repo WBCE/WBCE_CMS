@@ -222,8 +222,9 @@ if(isset($_POST['signup_form_sent'])){
         // ///////////////////////////////
         $sLocPfX = ACCOUNT_URL ."/signup_continue_page.php?lc=".$sLC."&switch=";
         $checkSend = $oAccounts->sendEmail($sMailTo, $aTokenReplace, $sEmailTemplateName, $sEmailSubject);
-        unset($_SESSION[Accounts::RETURN_SESSION_KEY]);   // stored with the account now
         if ($checkSend === true) {
+            // stored with the account now; kept for another try if the mail failed
+            unset($_SESSION[Accounts::RETURN_SESSION_KEY]);
             header("Location: " . $sLocPfX . $sOnScreenSwitch);	
         } else {
             header("Location: " . $sLocPfX ."wrong_inputs&sEmailTemplateName:".$sEmailTemplateName."&mail_err=".$checkSend);	
