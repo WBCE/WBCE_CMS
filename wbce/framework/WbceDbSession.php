@@ -30,7 +30,14 @@
 // Prevent  this  file  from  being  accessed  directly
 defined('WB_PATH') or die('No direct access allowed');
 
-class WbceDbSession implements SessionHandlerInterface
+/**
+ * SessionIdInterface and SessionUpdateTimestampHandlerInterface (both since
+ * PHP 7.0): without them PHP 8.6 logs a warning ("missing the create_sid() /
+ * validateId() method which will be required in PHP 9.0") and deprecations
+ * from session_set_save_handler() on every request; PHP 9.0 refuses such a
+ * handler. Reported by Bianka.
+ */
+class WbceDbSession implements SessionHandlerInterface, SessionIdInterface, SessionUpdateTimestampHandlerInterface
 {
     private bool $alive = true;
     private ?Database $db = null;
@@ -271,6 +278,46 @@ class WbceDbSession implements SessionHandlerInterface
             );
         }
 
+        return !$this->db->hasError();
+    }
+
+    /**
+     * New session id (SessionIdInterface): 32 hex characters, 128 random
+     * bits — the format of PHP's own default (sid_length 32, 4 bits per
+     * character). Not session_create_id(): inside this method it would call
+     * back into the handler. An id that is already taken is drawn again.
+     */
+    public function create_sid(): string
+    {
+        do {
+            $id = bin2hex(random_bytes(16));
+        } while ($this->validateId($id));
+        return $id;
+    }
+
+    /**
+     * Does a session with this id exist? (SessionUpdateTimestampHandlerInterface)
+     * PHP asks with session.use_strict_mode on, and then gives an unknown
+     * id from a cookie a new one instead of adopting it (session fixation).
+     */
+    public function validateId(string $id): bool
+    {
+        return (int) $this->db->fetchValue(
+            'SELECT COUNT(*) FROM `{TP}dbsessions` WHERE `id` = ?',
+            [$id]
+        ) > 0;
+    }
+
+    /**
+     * The session data is unchanged (session.lazy_write): only keep it
+     * alive for gc(). (SessionUpdateTimestampHandlerInterface)
+     */
+    public function updateTimestamp(string $id, string $data): bool
+    {
+        $this->db->query(
+            'UPDATE `{TP}dbsessions` SET `last_accessed` = ? WHERE `id` = ?',
+            [time(), $id]
+        );
         return !$this->db->hasError();
     }
 
