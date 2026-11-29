@@ -11,11 +11,11 @@
  */
 
 //Modul Description
-$template_description = 'Erweitertes Backend-Theme f&uuml;r WBCE 1.x';
+$template_description = 'Erweitertes Backend-Theme für WBCE 1.x';
 
 //Texts
-$TEXT['ADMIN_ONLY'] = 'diese Optionen nur Administratoren zug&auml;nglich machen';
+$TEXT['ADMIN_ONLY'] = 'diese Optionen nur Administratoren zugänglich machen';
 $TEXT['NO_SHOW_THUMBS'] = 'Vorschaubilder verstecken';
-$TEXT['TEXT_HEADER'] = 'Maximale Bildergr&ouml;&szlig;e f&uuml;r Ordner festlegen</b><br><small><i>(&Auml;nderung nur beim Hochladen)</i></small>';
+$TEXT['TEXT_HEADER'] = 'Maximale Bildergröße für Ordner festlegen</b><br><small><i>(Änderung nur beim Hochladen)</i></small>';
 $TEXT['LOGGED_IN_AS'] = 'Angemeldet als';
 

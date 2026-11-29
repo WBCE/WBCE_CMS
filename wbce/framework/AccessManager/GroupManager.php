@@ -25,9 +25,14 @@ class GroupManager
     private Database $db;
 
     /**
-     * Admin group_id — cannot be modified, deleted, or listed for non-superadmins.
+     * Admin group_id — cannot be modified or deleted, and is listed only for
+     * administrators.
+     * Public: referenced by UserManager (only administrators manage admin
+     * accounts or grant this group), DfAudienceVisibility's 'admin_only'
+     * audience check, and anywhere else that needs the fixed admin-group
+     * convention.
      */
-    private const ADMIN_GROUP_ID = 1;
+    public const ADMIN_GROUP_ID = 1;
 
 
     public function __construct()
@@ -154,6 +159,68 @@ class GroupManager
               ORDER BY `name`",
             [self::ADMIN_GROUP_ID]
         );
+    }
+
+    /**
+     * Whether $admin may change the group at all — edit, duplicate, delete.
+     * A non-admin only manages groups whose rights lie within his own
+     * (rights ceiling, see PermissionManager::ceilingOf()): he must not
+     * copy a group that may do more than he may, nor strip its rights.
+     * The administrators group is never a non-admin's; whether it can be
+     * edited or deleted at all is decided by the caller.
+     */
+    public function mayManageGroup(Admin $admin, int $groupId): bool
+    {
+        if ($admin->isAdmin()) {
+            return true;
+        }
+        if ($groupId === self::ADMIN_GROUP_ID || $this->getGroup($groupId) === null) {
+            return false;
+        }
+        $perms = new PermissionManager();
+        return $perms->isWithin($perms->rightsOfGroups([$groupId]), $perms->ceilingOf($admin));
+    }
+
+    /**
+     * Whether $admin may store these permissions for a group (the columns
+     * from PermissionManager::parseFromPost()): a non-admin only grants
+     * what he has himself.
+     */
+    public function mayStoreRights(Admin $admin, array $data): bool
+    {
+        $perms = new PermissionManager();
+        return $perms->isWithin(PermissionManager::mergeRights([$data]), $perms->ceilingOf($admin));
+    }
+
+    /**
+     * Whether $value may be used as the frontend signup group: 'false'
+     * (signup off) or an existing group other than the administrators
+     * group. Every account created through the signup form lands in this
+     * group, so group 1 here would let anyone register an administrator.
+     *
+     * With $admin (a settings form saving it): a non-admin may only choose a
+     * group within his own rights (mayManageGroup()), or the anonymous signup
+     * would hand out rights he does not have himself. Keeping the group that
+     * is set now is always allowed, so a non-admin can still save the other
+     * settings when an administrator chose a stronger group.
+     * Interim rule — the rights system is rebuilt from scratch in WBCE 2.x.
+     */
+    public function isValidSignupGroup(string $value, ?Admin $admin = null): bool
+    {
+        if ($value === 'false') {
+            return true;
+        }
+        if (!ctype_digit($value) || (int) $value === self::ADMIN_GROUP_ID) {
+            return false;
+        }
+        $exists = (int) $this->db->fetchValue(
+            "SELECT COUNT(*) FROM `{TP}groups` WHERE `group_id` = ?",
+            [(int) $value]
+        ) === 1;
+        if (!$exists || $admin === null || $value === (string) Settings::get('frontend_signup')) {
+            return $exists;
+        }
+        return $this->mayManageGroup($admin, (int) $value);
     }
 
 

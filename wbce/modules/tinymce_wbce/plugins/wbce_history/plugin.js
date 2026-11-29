@@ -60,6 +60,9 @@
             body.set('action', action);
             body.set('context', context());
             body.set('preset', editor.options.get('wbce_history_preset') || '');
+            // form token (include.php) — snapshot/delete are refused without it
+            var ftan = window.TINYMCE_WBCE_FTAN;
+            if (ftan) { body.set(ftan[0], ftan[1]); }
             if (extra) { Object.keys(extra).forEach(function (k) { body.set(k, extra[k]); }); }
             return fetch(url, { method: 'POST', body: body, credentials: 'same-origin' })
                 .then(function (r) { return r.json(); })

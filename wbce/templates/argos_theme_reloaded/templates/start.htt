@@ -1,6 +1,7 @@
 <!-- BEGIN main_block -->
 
 <div class="alertbox fg12" style="{DISPLAY_WARNING};"> {WARNING} </div>
+<div class="wbce-advisories fg12" style="{DISPLAY_ADVISORIES};">{MODULE_ADVISORIES}</div>
 
 <ul class="top">
 	<li class="fg6 section" style="{DISPLAY_PAGES}">
@@ -44,7 +45,7 @@
 		</div>
 	</li>
 
-	<li class="fg6 section">
+	<li class="fg6 section" style="{DISPLAY_PREFERENCES}">
 		<div class="fg2 graphic">
 			<a href="{ADMIN_URL}/preferences/index.php">
 				<i class="fa fa-3x fa-sliders"></i>

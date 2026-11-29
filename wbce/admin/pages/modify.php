@@ -43,7 +43,9 @@ $user = $admin->get_user_details($results_array['modified_by']);
 
 // Convert the unix ts for modified_when to human a readable form
 
-$modified_ts = ($results_array['modified_when'] != 0) ? date(TIME_FORMAT . ', ' . DATE_FORMAT, $results_array['modified_when'] + (int)TIMEZONE) : 'Unknown';
+$modified_ts = ($results_array['modified_when'] != 0)
+    ? DateTimeFormat::time($results_array['modified_when']) . ', ' . DateTimeFormat::date($results_array['modified_when'])
+    : 'Unknown';
 // $ftan_module = $GLOBALS['ftan_module'];
 // Setup template object, parse vars to it, then parse it
 // Create new template object
@@ -103,6 +105,14 @@ if ($bShowMenuLink) {
     $oTemplate->set_block('show_section', '');
     $oTemplate->set_var('DISPLAY_MANAGE_SECTIONS', 'display:none;');
 }
+
+// "change settings" only with pages_settings — settings.php refuses it
+// otherwise (the page tree already hides it); the separator only between
+// two visible links
+$bShowSettings = $admin->get_permission('pages_settings');
+$bShowSections = !$bShowMenuLink && MANAGE_SECTIONS == 'enabled';
+$oTemplate->set_var('DISPLAY_SETTINGS',  $bShowSettings ? '' : 'display:none;');
+$oTemplate->set_var('DISPLAY_SEPARATOR', ($bShowSettings && $bShowSections) ? '' : 'display:none;');
 
 $oTemplate->set_block('main_block', 'section_module_block', 'section_module');
 // get template used for the displayed page (for displaying block details)

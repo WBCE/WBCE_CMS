@@ -10,18 +10,16 @@
  * @license GNU GPL2 (or any later version)
  */
 
+defined('FRONTEND_CONTEXT') or define('FRONTEND_CONTEXT', true);
 require_once dirname(__DIR__) . '/config.php';
 
 $oAccounts = new Accounts();
 
-$sAutoLanguage = (isset($_GET['lc']) ? $_GET['lc'] : 'EN');
+$sAutoLanguage = (isset($_GET['lc']) && preg_match('/^[A-Za-z]{2}$/', $_GET['lc'])) ? strtoupper($_GET['lc']) : 'EN';
 defined('LANGUAGE') or define('LANGUAGE', $sAutoLanguage);
 
-$sConfirmTimeout = (string)(time() + 86400); // now + 24hours
-$sConfirmCode = md5(md5($sUsername . $sConfirmTimeout) . $sConfirmTimeout);
-
 if (isset($_GET['mng']) && $_GET['mng'] > intval(1)) {
-    header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=wrong_inputs&excessive_manager_use");
+    header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sAutoLanguage . "&switch=wrong_inputs&excessive_manager_use");
     exit;
 }
 
@@ -35,14 +33,19 @@ if ($iUserID = $oAccounts->userIdFromConfirmcode($sConfirmationID)) {
     $sLC = $aUser['language'];
     $sLC = ($sLC == '') ? $sAutoLanguage : $sLC;
 
+    // Login link in the mails: back to where the signup started (stored by
+    // form_signup.php; checked again, it comes from the database)
+    $sLoginUrl = Accounts::loginUrl(Accounts::storedReturnPath((string) ($aUser['signup_redirect'] ?? '')));
+
     // Generate password
     $sNewPasswordRaw = $oAccounts->GenerateRandomPassword();
     $sNewPasswordEnc = $oAccounts->doPasswordEncode($sNewPasswordRaw);
 
-    $sReadableDateTime = date("Y-m-d H:i:s", time() + DEFAULT_TIMEZONE);
+    // the site's time zone (the visitor is not logged in yet)
+    $sReadableDateTime = (new DateTimeImmutable('now', new DateTimeZone(DEFAULT_TIMEZONE_NAME)))->format('Y-m-d H:i:s');
 
     if (isset($_GET['mng']) && $_GET['mng'] == intval(1)) {
-        if ($oAccounts->checkConfirmSum($_GET['sum'], $iUserID) == false) {
+        if ($oAccounts->checkConfirmSum((string) ($_GET['sum'] ?? ''), $iUserID) == false) {
             header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=wrong_inputs&check_sum");
             exit;
         }
@@ -69,7 +72,7 @@ if ($iUserID = $oAccounts->userIdFromConfirmcode($sConfirmationID)) {
             'LOGIN_PASSWORD' => $sNewPasswordRaw,
             'LOGIN_WEBSITE_TITLE' => WEBSITE_TITLE,
             'SUPPORT_EMAIL' => $oAccounts->cfg['support_email'],
-            'LOGIN_URL' => ACCOUNT_URL . '/login.php',
+            'LOGIN_URL' => $sLoginUrl,
         );
 
         // Try sending the 'welcome_login_info' Mail to User
@@ -77,18 +80,18 @@ if ($iUserID = $oAccounts->userIdFromConfirmcode($sConfirmationID)) {
         if ($checkSend === true) {
             header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=manager_approval_feedback");
         } else {
-            header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=wrong_inputs&mail_err=" . $checkSend);
+            header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=wrong_inputs&mail_err=" . rawurlencode((string) $checkSend));
         }
     } else {
         $sMailFrom = SERVER_EMAIL;
         $sMailTo = $aUser['email'];
         $sEmailSubject = '';
-        $sErrorMessage = $MESSAGE['GENERIC_ISSUE_MESSAGE'];
 
         $sConfirmTimeout = (string)(time() + 86400); // now + 24hours
-        $sConfirmCode = md5(md5($sUsername . $sConfirmTimeout) . $sConfirmTimeout);
+        // new random code and an independent checksum, as in form_signup.php
+        $sConfirmCode = bin2hex(random_bytes(16));
         $sConfirmationUrl = ACCOUNT_URL . '/confirm.php?id=' . $sConfirmCode . '&lc=' . $sLC;
-        $sCheckSum = substr(md5($sConfirmCode), 0, 10);
+        $sCheckSum = bin2hex(random_bytes(5));
 
         $aTokenReplace = array(
             'USER_ID' => $iUserID,
@@ -98,15 +101,17 @@ if ($iUserID = $oAccounts->userIdFromConfirmcode($sConfirmationID)) {
             'LOGIN_WEBSITE_TITLE' => WEBSITE_TITLE,
             'SIGNUP_DATE' => $sReadableDateTime,
             'LOGIN_EMAIL' => $aUser['email'],
-            'CONFIRMATION_TIMEOUT' => date("Y-m-d H:i:s", $sConfirmTimeout),
-            'LOGIN_URL' => ACCOUNT_URL . '/login.php',
+            // same zone as SIGNUP_DATE (was UTC, an offset away from it)
+            'CONFIRMATION_TIMEOUT' => (new DateTimeImmutable('@' . $sConfirmTimeout))
+                ->setTimezone(new DateTimeZone(DEFAULT_TIMEZONE_NAME))->format('Y-m-d H:i:s'),
+            'LOGIN_URL' => $sLoginUrl,
             'SUPPORT_EMAIL' => $oAccounts->cfg['support_email'],
             'APPROVAL_LINK' => $oAccounts->genEmailLinkFromUrl($sConfirmationUrl . '&mng=1&sum=' . $sCheckSum),
-            'CONFIRMATION_LINK' => $oAccounts->genEmailLinkFromUrl($sConfirmationUrl . '&mng=0&sum=' . substr(md5($sCheckSum), 0, 10)),
+            'CONFIRMATION_LINK' => $oAccounts->genEmailLinkFromUrl($sConfirmationUrl . '&mng=0'),
         );
 
         if ($oAccounts->cfg['user_activated_on_signup'] == 1) {
-            $iGroupID = $database->get_one("SELECT `group_id` FROM `{TP}users` WHERE `user_id` = " . $iUserID);
+            $iGroupID = $database->fetchValue("SELECT `group_id` FROM `{TP}users` WHERE `user_id` = ?", [$iUserID]);
             $aUpdateUser = array(
                 'user_id' => $iUserID,
                 'signup_confirmcode' => 'signup gid: ' . $iGroupID,
@@ -123,13 +128,12 @@ if ($iUserID = $oAccounts->userIdFromConfirmcode($sConfirmationID)) {
             // Send email to user and provide him with his login details
             // Prepare vars for E-Mail to user
             $sEmailTemplateName = 'welcome_login_info';
-            $sErrorMessage = $MESSAGE['FORGOT_PASS_CANNOT_EMAIL'];
 
             $checkSend = $oAccounts->sendEmail($sMailTo, $aTokenReplace, $sEmailTemplateName, $sEmailSubject);
             if ($checkSend === true) {
                 header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=login_details_just_sent");
             } else {
-                $oAccounts->print_error($sErrorMessage . ' err[' . $checkSend . ']', $js_back, false);
+                header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=wrong_inputs&mail_err=" . rawurlencode((string) $checkSend));
             }
         } else {
             // Send email to AccountsManager so he can confirm new user
@@ -145,10 +149,11 @@ if ($iUserID = $oAccounts->userIdFromConfirmcode($sConfirmationID)) {
             if ($checkSend === true) {
                 header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=manager_confirm_new_signup");
             } else {
-                $oAccounts->print_error($sErrorMessage . ' err[' . $checkSend . ']', $js_back, false);
+                header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=wrong_inputs&mail_err=" . rawurlencode((string) $checkSend));
             }
         }
     }
 } else {
-    header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sLC . "&switch=wrong_inputs");
+    // unknown or expired code: no user, so the language from the link
+    header("Location: " . ACCOUNT_URL . "/signup_continue_page.php?lc=" . $sAutoLanguage . "&switch=wrong_inputs");
 }

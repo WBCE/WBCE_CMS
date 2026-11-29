@@ -37,38 +37,60 @@ class Wbce extends SecureForm
     }
 
     /**
-     * Check if the Password matches the required pattern and length,
-     * and encode it correctly if valid. Returns an error message array on failure.
+     * Make visitor input inert for the Droplets output filter.
      *
-     * @param string      $sPassword
-     * @param string|null $sNewPasswordRetyped
-     * @return array|string  Array of error messages, or encoded password string on success.
-     * @global array $MESSAGE
+     * The filter expands [[Name?args]] (frontend) and [[[Name?args]]]
+     * (backend) anywhere in the finished page, and HTML escaping leaves the
+     * brackets alone. Use this on every visitor-supplied value that is
+     * written into a page, reflected or stored. The brackets become
+     * &#91; / &#93;, so the browser still shows them, but no droplet runs.
+     *
+     * @param  string $value already HTML-escaped (or plain) text
+     * @return string
+     */
+    public static function escapeDropletSyntax(string $value): string
+    {
+        return strtr($value, ['[' => '&#91;', ']' => '&#93;']);
+    }
+
+    /** bcrypt (PASSWORD_DEFAULT) ignores everything after 72 bytes. */
+    public const PASSWORD_MAX_LENGTH = 72;
+
+    /**
+     * Check a NEW password against the policy and hash it.
+     *
+     * - only printable ASCII ($password_chars, what wbePwGen generates)
+     * - at least $iPassMinLength characters — the length the password
+     *   field announces; this used to check 6 while the form said 12
+     * - at most PASSWORD_MAX_LENGTH: bcrypt would silently cut the rest
+     * - with $sNewPasswordRetyped (also ''): both must match exactly. An
+     *   empty confirmation used to skip the comparison ('' != null is
+     *   false), and the loose != let "0e1…" equal "0e2…".
+     *
+     * Not for checking an existing password — that is doCheckPassword().
+     *
+     * @param  string      $sPassword
+     * @param  string|null $sNewPasswordRetyped  null = no confirmation field
+     * @return array|string  Error messages, or the hash on success
      */
     public function checkPasswordPattern(string $sPassword, ?string $sNewPasswordRetyped = null): array|string
     {
         global $MESSAGE;
-        $iMinPassLength = 6;
-        $bPasswordOk = false;
-        $aErrMsg = array();
-        if ($sPassword != '') {
-            $sPattern = '/[^' . $this->password_chars . ']/';
-            if (preg_match($sPattern, $sPassword)) {
-                $aErrMsg[] = $MESSAGE['PREFERENCES_INVALID_CHARS'] . '[1]';
-            } else {
-                $bPasswordOk = true;
-            }
-            if ($sNewPasswordRetyped != null) {
-                if ($sPassword != $sNewPasswordRetyped) {
-                    $aErrMsg[] = $MESSAGE['USERS_PASSWORD_MISMATCH'] . '[2]';
-                }
-            }
-            if (strlen($sPassword) < $iMinPassLength) {
-                $aErrMsg[] = $MESSAGE['USERS_PASSWORD_TOO_SHORT'] . '[3]';
-            }
+        $aErrMsg = [];
+
+        if (preg_match('/[^' . $this->password_chars . ']/', $sPassword)) {
+            $aErrMsg[] = $MESSAGE['PREFERENCES_INVALID_CHARS'];
+        }
+        if ($sNewPasswordRetyped !== null && $sPassword !== $sNewPasswordRetyped) {
+            $aErrMsg[] = $MESSAGE['USERS_PASSWORD_MISMATCH'];
+        }
+        if (strlen($sPassword) < $this->iPassMinLength) {
+            $aErrMsg[] = $MESSAGE['USERS_PASSWORD_TOO_SHORT'];
+        } elseif (strlen($sPassword) > self::PASSWORD_MAX_LENGTH) {
+            $aErrMsg[] = $MESSAGE['USERS_PASSWORD_TOO_LONG'] ?? 'Password too long';
         }
 
-        return (!empty($aErrMsg)) ? $aErrMsg : $this->doPasswordEncode($sPassword);
+        return ($aErrMsg !== []) ? $aErrMsg : $this->doPasswordEncode($sPassword);
     }
 
     /**
@@ -275,6 +297,19 @@ class Wbce extends SecureForm
     public function ami_group_member(array|string $mGroups = ''): bool
     {
         return $this->isInGroup($mGroups);
+    }
+
+    /**
+     * Key for the move-up/move-down links of pages and sections
+     * (admin/pages/move_up.php, move_down.php). One key per request for all
+     * arrows of a page, redeemed in peek mode, so every arrow on the page keeps
+     * working; it is bound to the session, so a link from a foreign site
+     * (which cannot know it) no longer reorders anything.
+     */
+    public function pagesMoveKey(): string
+    {
+        static $sKey = null;
+        return $sKey ??= $this->getIDKEY('pages_move', 'pages_move');
     }
 
     /**
@@ -523,6 +558,18 @@ class Wbce extends SecureForm
      *
      * @return bool
      */
+    /**
+     * Whether the logged-in user may change his own account data (backend
+     * Preferences, front-end account/preferences.php). Group right "Preferences
+     * → Modify", see PermissionManager::mayEditOwnData().
+     */
+    public function mayEditOwnData(): bool
+    {
+        static $cache = [];
+        $userId = (int) $this->get_user_id();
+        return $cache[$userId] ??= ($userId > 0 && (new PermissionManager())->mayEditOwnData($userId));
+    }
+
     public function isAdmin(): bool
     {
         if ($this->get_session('GROUP_ID') == 1) {
@@ -802,8 +849,9 @@ class Wbce extends SecureForm
             $uMsg = array($uMsg);
         }
 
-        $iRedirectTime = (defined('REDIRECT_TIMER')) ? REDIRECT_TIMER : 0;
-        $iRedirectTime = ($iRedirectTime > 10000) ? 10000 : $iRedirectTime;
+        // -1 = no auto-redirect (back button only), else 0 … 10000 ms
+        $iRedirectTime = defined('REDIRECT_TIMER') ? (int) REDIRECT_TIMER : 0;
+        $iRedirectTime = max(-1, min(10000, $iRedirectTime));
 
         $aToTwig = array(
             'MESSAGE_TYPE'  => $sType,
@@ -1089,7 +1137,7 @@ class Wbce extends SecureForm
             $modules = array_merge($modules, $this->db->fetchAll(
                 "SELECT `directory` AS `module_dir`
                  FROM `{TP}addons`
-                 WHERE `function` LIKE '%snippet%'",
+                 WHERE `type` = 'module' AND `function` LIKE '%snippet%'",
                 []
             ));
         }
@@ -1292,35 +1340,18 @@ class Wbce extends SecureForm
     /**
      * Return an array of all sections for a given page.
      *
-     * @param  int|null $iPageID
+     * Same as the global get_page_sections() (framework/functions.php),
+     * plus the translated 'module_name' of every section.
+     *
+     * @param  int|null $iPageID                null = the current page
      * @param  bool     $bExcludeNonPublicised  Skip sections outside their publication window
      * @return array
      */
     public function get_page_sections(?int $iPageID = null, bool $bExcludeNonPublicised = false): array
     {
-        $aSections = array();
-
-        if ($iPageID == null) {
-            global $page_id;
-            $iPageID = defined('PAGE_ID') ? PAGE_ID : $page_id;
-        } else {
-            $iPageID = (int)$iPageID;
-        }
-
-        if ($iPageID > 0) {
-            $sSql = 'SELECT * FROM `{TP}sections` WHERE `page_id` = ? ORDER BY `position`';
-            if ($resSections = $this->db->query($sSql, [$iPageID])) {
-                while ($rec = $resSections->fetchRow(MYSQLI_ASSOC)) {
-                    if ($bExcludeNonPublicised == true) {
-                        $iNowTime = time();
-                        if (!(($iNowTime <= $rec['publ_end'] || $rec['publ_end'] == 0) && ($iNowTime >= $rec['publ_start'] || $rec['publ_start'] == 0))) {
-                            continue;
-                        }
-                    }
-                    $aSections[$rec['section_id']] = $rec;
-                    $aSections[$rec['section_id']]['module_name'] = $this->get_module_name($rec['module']);
-                }
-            }
+        $aSections = get_page_sections($iPageID, $bExcludeNonPublicised);
+        foreach ($aSections as $iSectionID => $rec) {
+            $aSections[$iSectionID]['module_name'] = $this->get_module_name($rec['module']);
         }
         return $aSections;
     }

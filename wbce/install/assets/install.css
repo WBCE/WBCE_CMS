@@ -127,9 +127,14 @@ h4 {
   border: 1px solid var(--border);
   box-shadow: var(--shadow-md);
   margin-bottom: 20px;
+  position: relative;
   overflow: hidden;
   animation: fadeUp .45s ease both;
 }
+/* An open wbeSelect menu (time zone) reaches past the card's bottom edge:
+   not clipped, and above the next card (fadeUp leaves a transform on each
+   card, so the later one would paint over it). */
+.card:has(.ws--open) { overflow: visible; z-index: 2; }
 .card:nth-child(1) { animation-delay: .06s; }
 .card:nth-child(2) { animation-delay: .12s; }
 .card:nth-child(3) { animation-delay: .18s; }
@@ -138,6 +143,7 @@ h4 {
 
 .card-header {
   background: linear-gradient(225deg, var(--blue-mid) 0%, var(--blue-deep) 100%);
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
   padding: 16px 24px;
   display: flex;
   align-items: center;
@@ -609,6 +615,24 @@ input.wrong:focus, select.wrong:focus {
 .install-log .log-err   { color:#fc8181; font-weight: 600; }
 .install-log .log-sep   { color:#f5b47c; font-size: 110%; }
 .install-actions    { display:flex; gap:12px; flex-wrap:wrap; margin-top:8px; }
+/* advisories (admin/interface/update_functions.php), between log and buttons */
+.update-notices     { margin-bottom:20px; }
+.update-notice      { border-left:4px solid #3182ce; background:#ebf8ff; color:#1a202c;
+                      border-radius:6px; padding:12px 16px; margin-bottom:12px;
+                      font-size:14px; line-height:1.55; }
+.update-notice ul   { margin:6px 0 0 20px; padding:0; }
+.update-notice code { font-size:12.5px; }
+.update-notice a    { color:#2b6cb0; }
+.update-notice-warn     { border-left-color:#dd6b20; background:#fffaf0; }
+.update-notice-critical { border-left-color:#c53030; background:#fff5f5; }
+.update-notice-notice   { border-left-color:#a0aec0; background:#f7fafc; }
+#module-recommend .update-notice:last-child { margin-bottom:0; }
+.update-notice code { overflow-wrap:anywhere; }
+/* modules that do not work with this version — before the update starts */
+.gate-intro         { margin:0 0 14px; }
+#module-gate .check-label       { display:flex; gap:10px; align-items:flex-start; margin-top:14px;
+                                  cursor:pointer; line-height:1.5; }
+#module-gate .check-label input { margin-top:4px; flex:none; }
 .inst-done          { text-align: center;}
 .inst-btn           { display:inline-block; padding:11px 22px; 
                       border-radius:8px; font-size:14px; font-weight:600; 

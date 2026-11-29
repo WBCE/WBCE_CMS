@@ -1,4 +1,6 @@
 {{ insertCssFile( CURRENT_DIR ~ '/forms.css') }}
+{# MESSAGE_BOX is Alerts markup; its styles, as _alerts.inc.twig loads them in the backend #}
+{{ insertCssFile(WB_URL ~ '/templates/theme_fallbacks/css/cp_alerts.css') }}
 {{ MESSAGE_BOX }}
 <h2>{{ L_('TOOL_TXT:PREFERENCES') }}</h2>
 <br />
@@ -46,7 +48,9 @@
                 <select name="timezone" id="timezone">
                     <option value="-20" disabled>{{ L_('TOOL_TXT:PLEASE_SELECT') }}...</option>
                     {% for rec in TIME_ZONES %}
-                            <option value="{{ rec.VALUE }}"{% if rec.SELECTED == true %} selected{% endif %}{% if rec.SELECTED == true %} selected{% endif %}>{{ rec.NAME }}</option>
+                        {% if rec.GROUP_START is defined %}<optgroup label="{{ rec.GROUP_START|e }}">{% endif %}
+                        <option value="{{ rec.VALUE|e }}"{% if rec.SELECTED %} selected{% endif %}>{{ rec.NAME|e }}</option>
+                        {% if rec.GROUP_END ?? false %}</optgroup>{% endif %}
                     {% endfor %}
                 </select>
             </div>

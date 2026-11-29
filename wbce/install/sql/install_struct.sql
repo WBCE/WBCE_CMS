@@ -64,6 +64,10 @@ CREATE TABLE IF NOT EXISTS `{TP}pages` (
 ){TABLE_ENGINE};
 --
 -- `search`
+-- DEPRECATED since 1.7.0, removed in 2.0.0 at the latest: nothing reads it
+-- any more (the search is WBCE Search, modules/wbce_search). Still created so
+-- module installers that write into it keep working — see
+-- modules/MODULE_PDO_MIGRATION.md, "Suche: {TP}search ist deprecated".
 CREATE TABLE IF NOT EXISTS `{TP}search` (
   `search_id` INT           NOT NULL AUTO_INCREMENT,
   `name`      VARCHAR(255)  NOT NULL DEFAULT '',
@@ -110,7 +114,7 @@ CREATE TABLE IF NOT EXISTS `{TP}users` (
   `password`           VARCHAR(255) NOT NULL DEFAULT '',
   `remember_key`       VARCHAR(255) NOT NULL DEFAULT '',
   `last_reset`         INT          NOT NULL DEFAULT 0,
-  `timezone`           VARCHAR(11)  NOT NULL DEFAULT '',
+  `timezone`           VARCHAR(64)  NOT NULL DEFAULT '',
   `date_format`        VARCHAR(255) NOT NULL DEFAULT '',
   `time_format`        VARCHAR(255) NOT NULL DEFAULT '',
   `home_folder`        TEXT         NOT NULL,
@@ -119,6 +123,7 @@ CREATE TABLE IF NOT EXISTS `{TP}users` (
   `signup_timestamp`   INT          NOT NULL DEFAULT 0,
   `signup_timeout`     INT          NOT NULL DEFAULT 0,
   `signup_confirmcode` VARCHAR(64)  NOT NULL DEFAULT '',
+  `signup_redirect`    VARCHAR(1000) NOT NULL DEFAULT '',
   PRIMARY KEY (`user_id`)
 ){TABLE_ENGINE};
 --

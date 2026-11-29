@@ -233,12 +233,23 @@
       pw2.setCustomValidity('');
     }
   }
-  if (pw1) pw1.addEventListener('input', checkPwMatch);
+
+  // Length 12–72 (install_save.php e20/e21). minlength alone is not enough:
+  // browsers only check it for values the user typed, not for a value the
+  // page was loaded with — and after "Try again" the password comes back
+  // pre-filled from the session.
+  function checkPwLength() {
+    if (!pw1) return;
+    const len = pw1.value.length;
+    pw1.setCustomValidity(len > 0 && (len < 12 || len > 72) ? I18N.pwShort : '');
+  }
+  if (pw1) pw1.addEventListener('input', function () { checkPwMatch(); checkPwLength(); });
   if (pw2) pw2.addEventListener('input', checkPwMatch);
 
   form.addEventListener('submit', function (e) {
     // ── Custom checks before native validation ─────────
     checkPwMatch();
+    checkPwLength();
 
     // DB test gate (only when install button is enabled)
     const installBtn = document.getElementById('btn-install');

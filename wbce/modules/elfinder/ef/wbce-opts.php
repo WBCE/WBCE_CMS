@@ -74,6 +74,7 @@ if (!function_exists('elfinder_wbce_build_opts')) {
         $sForbiddenRegex = "/(\." . str_replace(",", "|\.", RENAME_FILES_ON_UPLOAD) . ")$/";
 
         $noup = $norn = $norm = $nomk = $nopa = $noco = $nodu = $noex = $nore = '';
+        $noar = $noput = $nochm = '';
         if ($admin->get_permission('media_upload') === false) {
             $noup = 'upload';
             $nopa = 'paste';
@@ -81,6 +82,13 @@ if (!function_exists('elfinder_wbce_build_opts')) {
             $nodu = 'duplicate';
             $noex = 'extract';
             $nore = 'resize';
+            // These also create or alter files but were missing from the gate:
+            // a view-only user (media_view without media_upload) could still
+            // create archives. put and chmod happen to be blocked elsewhere
+            // today; listing them here keeps the rule independent of that.
+            $noar  = 'archive';
+            $noput = 'put';
+            $nochm = 'chmod';
         }
         if ($admin->get_permission('media_rename') === false) {
             $norn = 'rename';
@@ -92,11 +100,22 @@ if (!function_exists('elfinder_wbce_build_opts')) {
             $nomk = 'mkdir';
         }
 
+        // elFinder creates a missing tmbPath with a non-recursive mkdir(),
+        // which fails while temp/modules/elfinder/ does not exist yet
+        $sTmbDir = WB_PATH . '/temp/modules/elfinder/thumbs';
+        if (!is_dir($sTmbDir)) {
+            @mkdir($sTmbDir, defined('OCTAL_DIR_MODE') ? OCTAL_DIR_MODE : 0755, true);
+        }
+
         $root = array(
             'driver'        => 'LocalFileSystem',
             'quarantine'    => WB_PATH . '/var/modules/elfinder/.quarantine',
-            'tmbPath'       => WB_PATH . '/var/modules/elfinder/.tmb',
-            'tmbURL'        => WB_URL . '/var/modules/elfinder/.tmb',
+            // Thumbnails are fetched by the browser, so they live in temp/
+            // (public), not in var/ (closed for web access, no exceptions).
+            // No leading dot: many nginx setups deny every path segment
+            // starting with ".". The folder is created above.
+            'tmbPath'       => $sTmbDir,
+            'tmbURL'        => WB_URL . '/temp/modules/elfinder/thumbs',
             'winHashFix'    => DIRECTORY_SEPARATOR !== '/',
             'accessControl' => 'access',
             'acceptedName'  => 'wbce_filenames_ok',
@@ -112,12 +131,17 @@ if (!function_exists('elfinder_wbce_build_opts')) {
             'disabled' => array(
                 'hide', 'empty', 'netmount', 'help', 'preference', 'mkfile', 'edit',
                 $noup, $norn, $norm, $nomk, $nopa, $noco, $nodu, $noex, $nore,
+                $noar, $noput, $nochm,
             ),
         );
 
         if (empty($_SESSION['HOME_FOLDER'])) {
             $root['path'] = WB_PATH . MEDIA_DIRECTORY . '/';
             $root['URL']  = WB_URL . MEDIA_DIRECTORY . '/';
+        } elseif (UserManager::homeFolderPath((string) $_SESSION['HOME_FOLDER']) === null) {
+            // a home folder that leads out of the media directory (or no
+            // longer exists): no volume at all, never a wider one
+            return array('debug' => false, 'roots' => array());
         } else {
             $root['alias'] = 'Home (' . $_SESSION['HOME_FOLDER'] . ')';
             $root['path']  = WB_PATH . MEDIA_DIRECTORY . '/' . $_SESSION['HOME_FOLDER'];

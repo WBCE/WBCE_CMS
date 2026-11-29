@@ -12,8 +12,7 @@
 
 //  Heavy patched version, idea for patches based on :
 //  http://stackoverflow.com/questions/2695153/php-csrf-how-to-make-it-works-in-all-tabs/2695291#2695291
-//  Whith this patch the token System now allows for multiple browser tabs but
-//  denies the use of multiple browsers.
+//  Whith this patch the token System now allows for multiple browser tabs.
 //  You can configure this class by adding several constants to your config.php
 //  All Patches are Copyright Norbert Heimsath released under GPLv3
 //  http://www.gnu.org/licenses/gpl.html
@@ -31,28 +30,43 @@
  * define ('WB_SECFORM_SECRET','whatever you like');
  * 
  * ─── WB_SECFORM_SECRETTIME ───────────────────────────────────────────────────
- * after how many seconds a new secret is generated:
- * define ('WB_SECFORM_SECRETTIME',86400); // 86400 = one day
- * 
- * ─── WB_SECFORM_USEFP ────────────────────────────────────────────────────────
- * Shall we use fingerprinting?
- * define ('WB_SECFORM_USEFP', true); //  true|false
+ * No longer used. Up to 1.7.0 the FTAN secret was rotated every 86400
+ * seconds (this constant was never actually read); FTAN lifetime is now
+ * controlled by WB_SECFORM_FTAN_MAXAGE.
  * 
  * ─── WB_SECFORM_TIMEOUT ──────────────────────────────────────────────────────
- * Timeout till the form token times out. 
+ * Lifetime of IDKEYs (getIDKEY()/checkIDKEY()), counted from their creation.
+ * Does NOT apply to the FTAN, see WB_SECFORM_FTAN_MAXAGE.
  * Integer value between 0-86400 seconds:
  * define ('WB_SECFORM_TIMEOUT', 3600);
+ *
+ * ─── WB_SECFORM_FTAN_MAXAGE ──────────────────────────────────────────────────
+ * Maximum age of a form token (FTAN), counted from the moment the form was
+ * rendered. Default 28800 (8 hours, a working day): nobody loses a form
+ * they spent hours on, and a token that leaked through a URL (Referer,
+ * logs, history) is bounded even within an all-day session. 0 = no age
+ * limit, the token then lives as long as the session (it is bound to
+ * SessionTokenIdentifier, which logout and session timeout clear).
+ * Kept apart from WB_SECFORM_TIMEOUT on purpose: the session timeout slides
+ * with every request, a token's age does not, so the 2-hour IDKEY/session
+ * default would reject forms that were simply open for a long time.
+ * Integer value between 0-604800 seconds (one week):
+ * define ('WB_SECFORM_FTAN_MAXAGE', 28800);
  * 
  * ─── WB_SECFORM_TOKENNAME ────────────────────────────────────────────────────
  * Name for the token form element only alphanumerical string 
  * allowed that starts whith a charakter:
  * define ('WB_SECFORM_TOKENNAME','my3form3');
  * 
- * ─── FINGERPRINT_WITH_IP_OCTETS ──────────────────────────────────────────────
- * How many blocks of the IP should be used in fingerprint 
- * possible values 0-4
- * define ('FINGERPRINT_WITH_IP_OCTETS',2); // 0 = no ipcheck, 
- * 
+ * ─── Removed: WB_SECFORM_USEFP, FINGERPRINT_WITH_IP_OCTETS ───────────────────
+ * Browser/IP fingerprinting of the FTAN was removed in 1.7.0. The switch never
+ * took effect (the constructor only ever set it to false), and it cannot work
+ * in principle: a CSRF request is sent by the victim's own browser, so its
+ * fingerprint matches; a hijacker with the session cookie simply renders the
+ * form in their own browser and gets a token signed with their own fingerprint.
+ * What remained were false rejections (browser update, mobile IP change).
+ * Both constants are ignored; the updater removes their settings rows.
+ *
  * =============================================================================
  */
 
@@ -71,11 +85,9 @@ class SecureForm
 
     // additional private data
     private $_secret = '5609bnefg93jmgi99igjefg';
-    private $_secrettime = 86400; #Approx. one day
     private $_tokenname = 'formtoken';
     private $_timeout = 7200;
-    private $_useipblocks = 2;
-    private $_usefingerprint = false;
+    private $_ftanMaxAge = 28800;
     private $_page_uid = "";
     private $_page_id = "";
 
@@ -85,8 +97,11 @@ class SecureForm
     private $_idkey_name = '';
     private $_salt = '';
     private $_serverdata = '';
-    private $_fingerprint = '';
-    private $_browser_fingerprint = '';
+
+    // Session key under which the IDKEYs are stored. Fixed on purpose: it used
+    // to be derived from a browser fingerprint (user agent + IP), so a browser
+    // update in the middle of a session silently dropped every open IDKEY.
+    private const IDKEY_STORE = 'wbce_idkeys';
             
     // Establish class Database object
     protected Database $db; 
@@ -107,24 +122,19 @@ class SecureForm
             $this->_secret = WB_SECFORM_SECRET;
         }
 
-        // shall we use fingerprinting
-        if (defined('WB_SECFORM_USEFP') and WB_SECFORM_USEFP === false) {
-            $this->_usefingerprint = false;
-        }
-
         // Timeout till the form token times out. Integer value between 0-86400 seconds (one day)
         if (defined('WB_SECFORM_TIMEOUT') and is_numeric(WB_SECFORM_TIMEOUT) and intval(WB_SECFORM_TIMEOUT) >= 0 and intval(WB_SECFORM_TIMEOUT) <= 86400) {
             $this->_timeout = intval(WB_SECFORM_TIMEOUT);
         }
 
+        // Maximum FTAN age. Integer value between 0-604800 seconds (one week), 0 = session-bound only
+        if (defined('WB_SECFORM_FTAN_MAXAGE') and is_numeric(WB_SECFORM_FTAN_MAXAGE) and intval(WB_SECFORM_FTAN_MAXAGE) >= 0 and intval(WB_SECFORM_FTAN_MAXAGE) <= 604800) {
+            $this->_ftanMaxAge = intval(WB_SECFORM_FTAN_MAXAGE);
+        }
+
         // Name for the token form element only alphanumerical string allowed that starts whith a charakter
         if (defined('WB_SECFORM_TOKENNAME') and !$this->_validate_alalnum(WB_SECFORM_TOKENNAME)) {
             $this->_tokenname = WB_SECFORM_TOKENNAME;
-        }
-
-        // how many bloks of the IP should be used 0=no ipcheck
-        if (defined('FINGERPRINT_WITH_IP_OCTETS') and !$this->_is04(FINGERPRINT_WITH_IP_OCTETS)) {
-            $this->_useipblocks = FINGERPRINT_WITH_IP_OCTETS;
         }
 
         // create a unique pageid for per page management of idkeys , especially
@@ -134,15 +144,10 @@ class SecureForm
         // GLOBAL CONFIGURATION END
 
         // CONFIGURE VARS
-        $this->_browser_fingerprint = $this->_browser_fingerprint(true);
-        $this->_fingerprint = $this->_generate_fingerprint();
         $this->_serverdata = $this->_generate_serverdata();
         $this->_secret = $this->_generate_secret();
         $this->_salt = $this->_generate_salt();
-        $this->_idkey_name = substr($this->_fingerprint, hexdec($this->_fingerprint[strlen($this->_fingerprint) - 1]), 16);
-
-        // make sure there is a alpha-letter at first position
-        $this->_idkey_name[0] = dechex(10 + (hexdec($this->_idkey_name[0]) % 5));
+        $this->_idkey_name = self::IDKEY_STORE;
 
         // takeover id_keys from session if available
         if (isset($_SESSION[$this->_idkey_name]) && is_array($_SESSION[$this->_idkey_name])) {
@@ -174,165 +179,24 @@ class SecureForm
     }
 
     /**
-     * Validate that $input is a single integer in the range 0-4.
+     * Collect stable server-side values for use in token signing.
      *
-     * Used to validate FINGERPRINT_WITH_IP_OCTETS. Same inverted return
-     * pattern as _validate_alalnum(): false = valid, string = error.
-     *
-     * @param  mixed        $input
-     * @return false|string false if valid; error message string if invalid
-     */
-    private function _is04(mixed $input): false|string
-    {
-        # Integer value between 0-4
-        if (preg_match('/^[0-4]$/', $input)) {
-            return false;
-        }
-
-        return "The given input is not an integer between 0-4.";
-    }
-
-    /**
-     * Build a browser fingerprint from HTTP headers and optionally the client IP.
-     *
-     * Used to detect session hijacking: if the fingerprint changes mid-session
-     * (different browser or machine) the token validation will fail.
-     * Not foolproof, but raises the bar significantly.
-     *
-     * @param  bool   $encode  true (default) returns an MD5 hash; false returns the raw string
-     * @param  string $fpsalt  Salt prepended before hashing to namespace the fingerprint
-     * @return string
-     */
-    private function _browser_fingerprint(bool $encode = true, string $fpsalt = "My Fingerprint: "): string
-    {
-
-        $fingerprint = $fpsalt;
-
-        if (isset($_SERVER['HTTP_USER_AGENT'])) {
-            $fingerprint .= $_SERVER['HTTP_USER_AGENT'];
-        }
-        if (isset($_SERVER['HTTP_ACCEPT_LANGUAGE'])) {
-            $fingerprint .= $_SERVER['HTTP_ACCEPT_LANGUAGE'];
-        }
-        //if (isset($_SERVER['HTTP_ACCEPT_ENCODING'])){ $fingerprint .= $_SERVER['HTTP_ACCEPT_ENCODING'];}
-        if (isset($_SERVER['HTTP_ACCEPT_CHARSET'])) {
-            $fingerprint .= $_SERVER['HTTP_ACCEPT_CHARSET'];
-        }
-
-        $fingerprint .= $this->_getip($this->_useipblocks);
-
-        if ($encode) {
-            $fingerprint = md5($fingerprint);
-        }
-
-        return $fingerprint;
-    }
-
-    /**
-     * Extract and optionally truncate the client IP address.
-     *
-     * Fewer octets = more lenient matching (allows roaming within a subnet).
-     * Zero octets = no IP included in fingerprint at all.
-     *
-     * Proxy note: HTTP_X_FORWARDED_FOR can be spoofed and is used only for
-     * fingerprinting, not authentication decisions.
-     *
-     * @param  int    $ipblocks  Number of octets to include (0-4)
-     * @return string            IP string truncated to $ipblocks octets, e.g. "192.168"
-     */
-    private function _getip(int $ipblocks = 4): string
-    {
-        $ip    = "";
-        $cutip = "";
-
-        # maybe user is behind a Proxy but we need his real ip address if we got a nice Proxyserver,
-        # it sends us the "HTTP_X_FORWARDED_FOR" Header. Sometimes there is more than one Proxy.
-        # !!!!!! THIS PART WAS NEVER TESTED BECAUSE I ONLY GOT A DIRECT INTERNET CONNECTION !!!!!!
-        # long2ip(ip2long($lastip)) makes sure we got nothing else than an ip into our script ;-)
-        # !!!!! WARNING the 'HTTP_X_FORWARDED_FOR' Part is NOT TESTED Too MUCH!!!!!
-        if (isset($_SERVER['HTTP_X_FORWARDED_FOR']) and !empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $iplist = explode(',', $_SERVER['HTTP_X_FORWARDED_FOR']);
-            $lastip = array_pop($iplist);
-            $ip .= long2ip(ip2long($lastip));
-        } /* If theres no other supported info we just use REMOTE_ADDR
-        If we have a fiendly proxy supporting  HTTP_X_FORWARDED_FOR its ok to use the full address.
-        But if there is no HTTP_X_FORWARDED_FOR we can  not be sure if its a proxy or whatever, so we use the
-        blocklimit for IP address.
-         */
-        else {
-            $ip = long2ip(ip2long($_SERVER['REMOTE_ADDR']));
-
-            # ipblocks used here defines how many blocks of the ip adress are checked xxx.xxx.xxx.xxx
-            $blocks = explode('.', $ip);
-            for ($i = 0; $i < $ipblocks; $i++) {
-                $cutip .= $blocks[$i] . '.';
-            }
-            $ip = substr($cutip, 0, -1);
-        }
-
-        return $ip;
-    }
-
-    /**
-     * Build an MD5 fingerprint from combined server and client characteristics.
-     *
-     * The fingerprint ties CSRF tokens to a specific client/server combination.
-     * It is included in the token secret so tokens cannot be moved between
-     * environments (different browser, server, or IP range).
-     */
-    private function _generate_fingerprint(): string
-    {
-
-        // server depending values
-        $fingerprint = $this->_generate_serverdata();
-
-        // client depending values
-        $fingerprint .= (isset($_SERVER['HTTP_USER_AGENT'])) ? $_SERVER['HTTP_USER_AGENT'] : '17';
-        $usedOctets = (defined('FINGERPRINT_WITH_IP_OCTETS')) ? intval(defined('FINGERPRINT_WITH_IP_OCTETS')) : 0;
-        $clientIp = (isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : '');
-
-        if (($clientIp != '') && ($usedOctets > 0)) {
-            $ip = explode('.', $clientIp);
-            while (sizeof($ip) > $usedOctets) {
-                array_pop($ip);
-            }
-            $clientIp = implode('.', $ip);
-        } else {
-            $clientIp = 19;
-        }
-
-        $fingerprint .= $clientIp;
-
-        return md5($fingerprint);
-    }
-
-    /**
-     * Collect stable server-side values for use in fingerprinting and token signing.
-     *
-     * Includes server software, name, IP, port, admin address, and PHP version.
+     * Includes server software, name, port, admin address, and PHP version.
      * These values stay constant across requests and ensure that tokens generated
      * on one server cannot be replayed on a different server.
+     *
+     * The server IP is deliberately not included (it was, cut to
+     * FINGERPRINT_WITH_IP_OCTETS blocks, up to 1.7.0): behind a load balancer
+     * or with several addresses per host it differs between requests and
+     * would reject valid tokens.
      */
     private function _generate_serverdata(): string
     {
 
-        $usedOctets = (defined('FINGERPRINT_WITH_IP_OCTETS')) ? (intval(FINGERPRINT_WITH_IP_OCTETS) % 5) : 2;
         $serverdata = '';
         $serverdata .= (isset($_SERVER['SERVER_SIGNATURE'])) ? $_SERVER['SERVER_SIGNATURE'] : '2';
         $serverdata .= (isset($_SERVER['SERVER_SOFTWARE'])) ? $_SERVER['SERVER_SOFTWARE'] : '3';
         $serverdata .= (isset($_SERVER['SERVER_NAME'])) ? $_SERVER['SERVER_NAME'] : '5';
-        $serverIp = (isset($_SERVER['SERVER_ADDR'])) ? $_SERVER['SERVER_ADDR'] : '';
-
-        if (($serverIp != '') && ($usedOctets > 0)) {
-            $ip = explode('.', $serverIp);
-            while (sizeof($ip) > $usedOctets) {
-                array_pop($ip);
-            }
-            $serverdata .= implode('.', $ip);
-        } else {
-            $serverdata .= '7';
-        }
-
         $serverdata .= (isset($_SERVER['SERVER_PORT'])) ? $_SERVER['SERVER_PORT'] : '11';
         $serverdata .= (isset($_SERVER['SERVER_ADMIN'])) ? $_SERVER['SERVER_ADMIN'] : '13';
         $serverdata .= PHP_VERSION;
@@ -341,35 +205,46 @@ class SecureForm
     }
 
     /**
-     * Build the per-request HMAC secret used to sign and verify CSRF tokens.
+     * Build the site-wide part of the HMAC key used to sign and verify CSRF tokens.
      *
      * Combines:
      *   - The configured base secret (WB_SECFORM_SECRET)
-     *   - A daily time seed (limits replay window to ~24 hours)
      *   - The server name (ties tokens to this domain)
      *   - Stable server environment data
-     *   - The current session ID
-     *   - Optionally the browser fingerprint (if WB_SECFORM_USEFP is enabled)
+     *
+     * Deliberately NOT included (both were part of this secret up to 1.7.0):
+     *   - A daily time seed: token lifetime is now enforced by the signed
+     *     timestamp inside each token (see getFTAN()), so there is no longer
+     *     a moment at midnight (UTC) when every open form becomes invalid.
+     *   - session_id(): the session binding comes from SessionTokenIdentifier
+     *     (see _signFtan()), which survives session_regenerate_id().
      */
     private function _generate_secret(): string
     {
 
         $secret = $this->_secret;
-        $secrettime = $this->_secrettime;
-
-        // create a different secret every day
-        $TimeSeed = floor(time() / $secrettime) * $secrettime; //round(floor) time() to whole days
-        $DomainSeed = $_SERVER['SERVER_NAME'];                 // generate a numerical from server name.
-
-        $Seed = $TimeSeed . $DomainSeed;
-        $secret .= md5($Seed); //
-
-        $secret .= $this->_secret . $this->_serverdata . session_id();
-        if ($this->_usefingerprint) {
-            $secret .= $this->_browser_fingerprint;
-        }
+        $secret .= md5($_SERVER['SERVER_NAME'] ?? '');
+        $secret .= $this->_serverdata;
 
         return $secret;
+    }
+
+    /**
+     * Compute the HMAC-SHA256 signature for an FTAN.
+     *
+     * The key combines the site-wide secret with the per-session random
+     * SessionTokenIdentifier (256 bit, see WbceSession), so a token is only
+     * valid in the session it was issued for.
+     *
+     * @param  string $issued  Unix timestamp (decimal digits) at which the token was issued
+     * @param  string $nonce   Random hex string that makes each token unique
+     * @return string          64 character lowercase hex signature
+     */
+    private function _signFtan(string $issued, string $nonce): string
+    {
+        $key = $this->_secret . '|' . WbceSession::get('SessionTokenIdentifier');
+
+        return hash_hmac('sha256', 'ftan|' . $issued . '|' . $nonce, $key);
     }
     
     /**
@@ -394,14 +269,23 @@ class SecureForm
     /**
      * Generate a signed CSRF form token (Form Transaction Number).
      *
+     * Token format: "<issued>-<nonce>-<signature>"
+     *   issued     Unix timestamp of creation (decimal)
+     *   nonce      32 hex chars from random_bytes()
+     *   signature  HMAC-SHA256 over issued + nonce, see _signFtan()
+     *
      * Each call produces a unique, signed token bound to the current session via
      * SessionTokenIdentifier. The token survives session_regenerate_id() calls
      * because it is tied to the identifier rather than the raw session ID.
      *
-     * Multiple browser tabs are supported; tokens from a different browser
-     * or machine are rejected via fingerprint binding.
+     * Multiple browser tabs are supported.
      *
-     * Tokens expire after $this->_timeout seconds (default: WB_SECFORM_TIMEOUT).
+     * Tokens expire after $this->_ftanMaxAge seconds (WB_SECFORM_FTAN_MAXAGE,
+     * default 8 hours), counted from the moment the token was issued, and in
+     * any case with the session (logout, session timeout).
+     *
+     * For action links prefer getIDKEY(): an FTAN is reusable within its
+     * lifetime, so one that sits in a URL is a leaked token for every form.
      *
      * @param  bool   $as_tag  true (default) returns a hidden <input> tag ready to embed in a form
      *                         false returns a key=value string for use in URLs (GET requests)
@@ -410,13 +294,9 @@ class SecureForm
     final public function getFTAN(bool $as_tag = true): string
     {
 
-        $secret = $this->_secret;
-        $timeout = time() + $this->_timeout;
-
-      
-        $token = dechex(mt_rand());
-        $hash = sha1($secret . '-' . $token . '-' . md5(WbceSession::get('SessionTokenIdentifier')));
-        $signed = $token . '-' . $hash;
+        $issued = (string) time();
+        $nonce = bin2hex(random_bytes(16));
+        $signed = $issued . '-' . $nonce . '-' . $this->_signFtan($issued, $nonce);
 
         if ($as_tag == true) {
             // by default return a complete, hidden <input>-tag
@@ -430,8 +310,13 @@ class SecureForm
      * Validate the CSRF token submitted with a form or URL.
      *
      * Checks that the token found in POST or GET matches the HMAC signature
-     * expected for the current session. Any mismatch returns false — the
-     * calling code must abort the request in that case.
+     * expected for the current session, and that it is not older than
+     * $this->_ftanMaxAge seconds (a maximum age of 0 disables the age check).
+     * Any mismatch returns false — the calling code must abort the request
+     * in that case.
+     *
+     * A valid token can be submitted more than once within its lifetime
+     * (multiple tabs, re-submitting after a validation error).
      *
      * @param  string $mode  'POST' (default) or 'GET'
      * @return bool          true if the token is valid and the request may proceed
@@ -439,26 +324,28 @@ class SecureForm
     final public function checkFTAN(string $mode = 'POST'): bool
     {
 
-        $mode = (strtoupper($mode) != 'POST' ? '_GET' : '_POST');
-        $isok = false;
-        $secret = $this->_secret;
+        $received = (strtoupper($mode) != 'POST' ? $_GET : $_POST)[$this->_tokenname] ?? null;
 
-        if (isset($GLOBALS[$mode][$this->_tokenname])) {
-            $latoken = $GLOBALS[$mode][$this->_tokenname];
-        } else {
-            return $isok;
+        // an array (formtoken[]=...) or a missing token is never valid
+        if (!is_string($received) || !WbceSession::get('SessionTokenIdentifier')) {
+            return false;
         }
 
-        $parts = explode('-', $latoken);
+        $parts = explode('-', $received);
+        if (count($parts) !== 3) {
+            return false;
+        }
+        [$issued, $nonce, $hash] = $parts;
 
-        if (count($parts) == 2) {
-            list($token, $hash) = $parts;
-            if ($hash == sha1($secret . '-' . $token . '-' . md5(WbceSession::get('SessionTokenIdentifier')))) {
-                $isok = true;
-            }
+        if (!ctype_digit($issued) || strlen($nonce) !== 32 || !ctype_xdigit($nonce)) {
+            return false;
         }
 
-        return $isok;
+        if ($this->_ftanMaxAge > 0 && time() - (int) $issued > $this->_ftanMaxAge) {
+            return false;
+        }
+
+        return hash_equals($this->_signFtan($issued, $nonce), $hash);
     }
 
     /**
@@ -469,10 +356,18 @@ class SecureForm
      * form or URL. Each key can be redeemed exactly once via checkIDKEY() — after
      * redemption all keys from the same page call are invalidated to prevent replay.
      *
-     * @param  mixed  $value  Scalar or array to store (arrays are serialized automatically)
-     * @return string         Opaque one-time key to embed in the form
+     * Purpose: all IDKEYs of a session share one store, and checkIDKEY() alone
+     * returns whatever value a key holds. A section ID handed out by one screen
+     * would therefore be accepted as a page ID by another endpoint. Give keys a
+     * purpose (e.g. 'page') and redeem them with the same purpose, and a key
+     * issued for anything else is refused. Keys without a purpose behave as
+     * before.
+     *
+     * @param  mixed  $value    Scalar or array to store (arrays are serialized automatically)
+     * @param  string $purpose  What the value is, e.g. 'page'; '' = unspecified (legacy)
+     * @return string           Opaque one-time key to embed in the form
      */
-    public function getIDKEY(mixed $value): string
+    public function getIDKEY(mixed $value, string $purpose = ''): string
     {
 
         // serialize value, if it's an array
@@ -491,15 +386,27 @@ class SecureForm
             $_SESSION[$this->_idkey_name][$key]['value'] = $value;
             $_SESSION[$this->_idkey_name][$key]['time'] = time();
             $_SESSION[$this->_idkey_name][$key]['page'] = $this->_page_uid;
+            $_SESSION[$this->_idkey_name][$key]['purpose'] = $purpose;
         } // if key already exist, try again, dont store as it already been stored
         else {
-            $key = $this->getIDKEY($value);
+            $key = $this->getIDKEY($value, $purpose);
         }
 
         return $key;
     }
 
-    public function checkIDKEY($fieldname, $default = 0, $request = 'POST', $ajax = false)
+    /**
+     * Redeem an IDKEY created by getIDKEY() and return the value it stands for.
+     *
+     * @param  string      $fieldname  Request field holding the key (or the key itself)
+     * @param  mixed       $default    Returned when the key is unknown, expired or has the wrong purpose
+     * @param  string      $request    'POST', 'GET' or anything else = $fieldname is the key
+     * @param  bool        $ajax       true = peek: keep the key and its siblings valid
+     * @param  string|null $purpose    Accept only keys issued with this purpose (see
+     *                                 getIDKEY()); null = any key (legacy behaviour)
+     * @return mixed
+     */
+    public function checkIDKEY($fieldname, $default = 0, $request = 'POST', $ajax = false, ?string $purpose = null)
     {
 
         //Remove timed out idkeys
@@ -519,10 +426,21 @@ class SecureForm
                 $key = $fieldname;
         }
 
+        // an array in the request (field[]=x) is no key — it used to end in a
+        // TypeError from preg_match() instead of the caller's error message
+        if (!is_string($key)) {
+            return $default;
+        }
+
         // key always must match the generated ones
         if (preg_match('/[0-9a-zA-Z\-\_]{1,32}$/', $key)) {
             // check if key is stored in IDKEYs-list
             if (array_key_exists($key, $_SESSION[$this->_idkey_name])) {
+                // a key issued for something else is no key for this purpose;
+                // refuse it without consuming anything
+                if ($purpose !== null && ($_SESSION[$this->_idkey_name][$key]['purpose'] ?? '') !== $purpose) {
+                    return $default;
+                }
                 // fetch stored value
                 $return_value = $_SESSION[$this->_idkey_name][$key]['value'];
                 // fetch page identifier used to remove all keys generated on the former pagecall

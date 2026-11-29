@@ -10,6 +10,7 @@
  * @license GNU GPL2 (or any later version)
  */
 
+defined('FRONTEND_CONTEXT') or define('FRONTEND_CONTEXT', true);
 require_once dirname(__DIR__) . '/config.php';
 
 if (!FRONTEND_LOGIN) {
@@ -19,19 +20,17 @@ if (!FRONTEND_LOGIN) {
 
 $oAccounts = new Accounts();
 
-foreach ($oAccounts->getLanguageFiles() as $sLangFile) {
-    require_once $sLangFile;
-}
+$oAccounts->loadLanguages();
 
 $requestMethod = '_' . strtoupper($_SERVER['REQUEST_METHOD']);
 $sRedirect = strip_tags(isset(${$requestMethod}['redirect']) ? ${$requestMethod}['redirect'] : '');
 $sRedirect = ((isset($_SERVER['HTTP_REFERER']) && empty($sRedirect)) ? $_SERVER['HTTP_REFERER'] : $sRedirect);
-// Reject any redirect that does not start with WB_URL — prevents both XSS injection and Open Redirect.
+// Only targets on this website — prevents Open Redirect (Accounts::returnPath()).
 // HTTP_REFERER is also covered here since it goes through the same variable.
-if (!empty($sRedirect) && strpos($sRedirect, WB_URL) !== 0) {
-    $sRedirect = '';
-}
-$sRedirect = ($sRedirect != '') ? $sRedirect : WB_URL . ((INTRO_PAGE) ? PAGES_DIRECTORY : '') . '/index.php';
+$sReturnPath = Accounts::returnPath((string) $sRedirect);
+// "New account" in the login form leads back here after the signup, too
+Accounts::rememberReturnPath($sReturnPath);
+$sRedirect = ($sReturnPath !== '') ? WB_URL . $sReturnPath : WB_URL . ((INTRO_PAGE) ? PAGES_DIRECTORY : '') . '/index.php';
 $_SESSION['HTTP_REFERER'] = str_replace(WB_URL, '', $sRedirect);
 
 if ($oAccounts->is_authenticated() == true) {
@@ -59,12 +58,11 @@ $oLogin = new Login(
         "WARNING_URL" => ACCOUNT_URL . '/login_warning.php',
         "USERNAME_FIELDNAME" => 'username',
         "PASSWORD_FIELDNAME" => 'password',
-        "REMEMBER_ME_OPTION" => SMART_LOGIN,
         "MIN_USERNAME_LEN" => "2",
         "MIN_PASSWORD_LEN" => "3",
         "MAX_USERNAME_LEN" => "30",
         "MAX_PASSWORD_LEN" => "72", // bcrypt hard limit
-        "LOGIN_URL" => LOGIN_URL . (!empty($sRedirect) ? '?redirect=' . $_SESSION['HTTP_REFERER'] : ''),
+        "LOGIN_URL" => LOGIN_URL . (!empty($sRedirect) ? '?redirect=' . rawurlencode(WB_URL . $_SESSION['HTTP_REFERER']) : ''),
         "DEFAULT_URL" => WB_URL . PAGES_DIRECTORY . "/index.php",
         "FRONTEND" => true,
         "FORGOTTEN_DETAILS_APP" => FORGOT_URL,

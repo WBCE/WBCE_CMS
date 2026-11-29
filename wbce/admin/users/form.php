@@ -23,6 +23,7 @@ if (empty($_SERVER['HTTP_HX_REQUEST'])) {
 $users   = new UserManager();
 $alerts = new Alerts(useSession: false);
 
+$user_time = true;   // timezones.php: offer '' = system default
 require_once ADMIN_PATH . '/interface/timezones.php';
 require_once ADMIN_PATH . '/interface/languages.php';
 
@@ -37,12 +38,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // =================================================================
     //  POST: Save
     // =================================================================
-    $userId = intval($_POST['user_id'] ?? 0);
-    $isAdd  = ($userId === 0);
+    // An existing account comes from the key issued with the form (purpose
+    // 'user'), never from the posted number — that one is only used by
+    // validate.php to exclude the account itself from the duplicate check.
+    $isAdd = trim((string) ($_POST['user_key'] ?? '')) === '';
 
     $admin = new Admin('Access', $isAdd ? 'users_add' : 'users_modify', false);
 
-    if (!$isAdd && $userId < 2) {
+    if (!$isAdd) {
+        $userId = intval($admin->checkIDKEY('user_key', 0, 'POST', true, 'user'));
+        // no value behind the key: the form outlived its token
+        if ($userId === 0) BackendAjax::denyIfAjax(BackendAjax::TOKEN_EXPIRED);
+    }
+
+    if (!$isAdd && !$users->mayManageUser($admin, $userId)) {
         http_response_code(422);
         $alerts->error($MESSAGE['GENERIC_SECURITY_ACCESS']);
         echo $alerts->renderFragment();
@@ -50,6 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (!$admin->checkFTAN()) {
+        BackendAjax::denyIfAjax(BackendAjax::TOKEN_EXPIRED);
         $alerts->error($MESSAGE['GENERIC_SECURITY_ACCESS']);
         echo $alerts->renderFragment();
         exit;
@@ -67,10 +77,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $email     = trim($admin->get_post('email') ?? '');
     $errorMsgs = array_merge($errorMsgs, $users->validateEmail($admin, $email, $userId));
 
+    // Home folder: becomes the root of the media manager for this account.
+    // Only '' or an existing folder inside the media directory; a non-admin
+    // with a home folder hands out only that one or one below it. A new
+    // account has no stored value to keep (null). Not in the form (home
+    // folders switched off): an existing account keeps its value, a new one
+    // gets the creator's own home folder.
+    $currentHome = $isAdd ? null : (string) ($users->getUser($userId)['home_folder'] ?? '');
+    $homeFolder  = isset($_POST['home_folder'])
+        ? trim((string) $admin->get_post('home_folder'))
+        : ($currentHome ?? ($admin->isAdmin() ? '' : (string) $admin->get_home_folder()));
+    if (!$users->mayStoreHomeFolder($admin, $homeFolder, $currentHome)) {
+        http_response_code(422);
+        $alerts->error($MESSAGE['GENERIC_SECURITY_ACCESS']);
+        echo $alerts->renderFragment();
+        exit;
+    }
+
     $groupsId = '';
     if (empty($_POST['groups'])) {
         $errorMsgs[] = $MESSAGE['USERS_NO_GROUP'] ?? 'Please select at least one group';
     } else {
+        // the form offers non-admins only groups within their own rights
+        // (never the administrators group); the request must not add others
+        if (!$users->mayAssignGroups($admin, (array) $_POST['groups'])) {
+            http_response_code(422);
+            $alerts->error($MESSAGE['GENERIC_SECURITY_ACCESS']);
+            echo $alerts->renderFragment();
+            exit;
+        }
         $groupsId = implode(',', array_map('intval', (array) $_POST['groups']));
     }
 
@@ -83,8 +118,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         'username'           => ($username !== 'admin') ? $username : '',
         'display_name'       => $displayName,
         'email'              => $email,
-        'home_folder'        => trim($admin->get_post('home_folder') ?? ''),
-        'timezone'           => (int) ($admin->get_post('timezone') ?? 0) * 3600,
+        'home_folder'        => $homeFolder,
+        // a zone name, '' = system default; anything else is not a zone
+        'timezone'           => DateTimeFormat::storedZone((string) ($admin->get_post('timezone') ?? '')),
         'language'           => $admin->get_post('language') ?? DEFAULT_LANGUAGE,
         'signup_timestamp'   => time(),
         'signup_confirmcode' => 'by admin uid: ' . $admin->get_user_id(),
@@ -133,9 +169,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $admin = new Admin('Access', 'users_add', false);
     } else {
         $admin  = new Admin('Access', 'users_modify', false);
-        $userId = intval($admin->checkIDKEY('user_id', 0, 'GET', true));
+        $userId = intval($admin->checkIDKEY('user_id', 0, 'GET', true, 'user'));
 
-        if ($userId < 2) {
+        if (!$users->mayManageUser($admin, $userId)) {
             http_response_code(422);
             $alerts->error($MESSAGE['GENERIC_SECURITY_ACCESS']);
             echo $alerts->renderFragment();
@@ -162,7 +198,7 @@ if ($wasAdded && $userId > 0) {
         'display_name' => '',
         'email'        => '',
         'active'       => 1,
-        'timezone'     => (int)DEFAULT_TIMEZONE,
+        'timezone'     => '',   // follows the system default, also when it changes later
         'language'     => DEFAULT_LANGUAGE,
         'home_folder'  => '',
     ];
@@ -175,10 +211,10 @@ if ($wasAdded && $userId > 0) {
 
 // Row update triggers FIRST (toast() will merge with these)
 if ($wasAdded && $userId > 0 && empty($errorMsgs)) {
-    $newIDKEY = $admin->getIDKEY($userId);
+    $newIDKEY = $admin->getIDKEY($userId, 'user');
     header('HX-Trigger: {"userAdded": {"idkey": "' . $newIDKEY . '", "userId": ' . $userId . '}}');
 } elseif ($saveData !== null && empty($errorMsgs) && !$wasAdded) {
-    $savedIDKEY = $admin->getIDKEY($userId);
+    $savedIDKEY = $admin->getIDKEY($userId, 'user');
     header('HX-Trigger: {"userSaved": {"idkey": "' . $savedIDKEY . '", "userId": ' . $userId . '}}');
 }
 
@@ -203,13 +239,26 @@ $changePswd = (isset($_POST['change_pswd']) && $_POST['change_pswd'] == 1);
 $groupsForForm = $users->getGroupsForForm(
     $userId,
     ($wasAdded) ? [] : ($saveData['groups'] ?? []),
-    in_array(1, $admin->get_groups_id())
+    in_array(1, $admin->get_groups_id()),
+    (new PermissionManager())->ceilingOf($admin)
 );
 
 $homeFolders = $users->getHomeFolders(
     $userId,
     $saveData['home_folder'] ?? ''
 );
+// a non-admin with a home folder is offered only that one and the folders
+// below it (plus the one the account has now), see mayStoreHomeFolder()
+$ownHome = $admin->isAdmin() ? '' : '/' . trim((string) $admin->get_home_folder(), '/');
+if ($ownHome !== '/') {
+    $homeFolders = array_values(array_filter($homeFolders, static fn (array $f): bool =>
+        $f['selected'] || $f['dir'] === $ownHome || str_starts_with($f['dir'], $ownHome . '/')
+    ));
+}
+// "None" (= the whole media directory): for a non-admin with a home folder
+// only to keep it on an existing account that has none
+$homeFolderNone = ($ownHome === '' || $ownHome === '/'
+    || (!$isAdd && (string) ($userData['home_folder'] ?? '') === ''));
 
 $toTwig = [
     'MESSAGE_BOX'        => $alerts->renderFragment(),
@@ -217,11 +266,13 @@ $toTwig = [
     'do_modify_user'     => $doModify,
     'use_home_folders'   => HOME_FOLDERS,
     'user'               => $userData,
-    'TIME_ZONES'         => getTimeZonesArray($TIMEZONES, true),
+    'TIME_ZONES'         => getTimeZonesArray($TIMEZONES, DateTimeFormat::storedZone((string) ($userData['timezone'] ?? ''))),
     'LANGUAGES'          => getLanguagesArray(),
     'groups'             => $groupsForForm,
     'home_folders'       => $homeFolders,
+    'home_folder_none'   => $homeFolderNone,
     'change_pswd'        => $changePswd,
+    'USER_KEY'           => $isAdd ? '' : $admin->getIDKEY($userId, 'user'),
     'INPUT_NEW_PASSWORD' => $admin->passwordField('password', '', 0, ($saveData !== null && !empty($errorMsgs)) ? ($_POST['password'] ?? '') : ''),
     'is_htmx_fragment'   => true,
 ];

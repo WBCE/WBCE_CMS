@@ -169,8 +169,11 @@ class Lang
         $locale = self::$locale;
 
         // ── Mode 1: /languages/ directory ────────────────────────────────────
+        // Require EN.php (the base of every chain) to actually be there — an
+        // empty or stub languages/ folder (some IDEs and sync tools create one)
+        // must not shadow a sibling single-file languages.php.
         $langDir = $dir . '/languages';
-        if (is_dir($langDir)) {
+        if (is_dir($langDir) && is_file($langDir . '/EN.php')) {
             foreach (self::buildChain($locale) as $loc) {
                 self::includeFile($langDir . '/' . $loc . '.php');
             }
@@ -366,17 +369,9 @@ class Lang
         }
         if (is_string($val)) return sprintf($val, $n);
 
-        // Explicit 'zero' key always wins when count === 0, in any language.
-        // Lets translators write "No files found" instead of "0 files found"
-        // without fighting CLDR rules. Purely opt-in — omit the key and the
-        // normal plural category ('other', 'many', etc.) is used as before.
-        if ($n === 0 && isset($val['zero'])) {
-            return sprintf((string)$val['zero'], $n);
-        }
-
-        $category = PluralRules::category(self::$locale, $n);
-        $form     = $val[$category] ?? $val['other'] ?? $val['many'] ?? $val['one'] ?? reset($val);
-        return sprintf((string)$form, $n);
+        // 'zero' for n = 0 (opt-in), then the CLDR category, then the
+        // fallback chain — LangPlural::select(), shared with Ln_() and |plural
+        return sprintf(LangPlural::select($val, self::$locale, $n), $n);
     }
 
     public static function has(string $namespace, string $key): bool
@@ -485,7 +480,14 @@ class Lang
         }
         $lines[] = "];\n";
 
-        file_put_contents($logFile, implode('', $lines));
+        // temp file + rename: a request reading the log never sees half a file
+        $tmp = $logFile . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        if (@file_put_contents($tmp, implode('', $lines), LOCK_EX) === false) {
+            return;
+        }
+        if (!@rename($tmp, $logFile)) {
+            @unlink($tmp);
+        }
     }
 
     // ── Internals ─────────────────────────────────────────────────────────────
@@ -558,7 +560,12 @@ class Lang
         if (!$logFile || !is_file($logFile)) return;
 
         // The file guard checks for WB_PATH — always defined by this point.
-        $data = include $logFile;
+        // A damaged log must not take the page down: start a fresh one.
+        try {
+            $data = include $logFile;
+        } catch (\Throwable) {
+            $data = null;
+        }
         if (is_array($data)) {
             self::$loggedMisses = $data;
         }

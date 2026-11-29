@@ -530,6 +530,8 @@ function mceConfig(id, content, isMin) {
     statusbar: isMin ? false : s.statusbar, skin: s.skin,
     content_css: [s.content_css, TKFG_CONFIG.faCssUrl, TKFG_CONFIG.contentExtrasUrl].filter(Boolean),
     promotion: false, branding: false, license_key: 'gpl',
+    // core plugins/skins/icons: re-fetched after a TinyMCE update, not mixed from cache
+    cache_suffix: '?v=' + tinymce.majorVersion + '.' + tinymce.minorVersion,
     base_url: TKFG_CONFIG.modUrl + '/tinymce', suffix: '.min',
     plugins: 'lists link image table code fullscreen charmap media emoticons visualchars'
              + (s.wordcount === '1' && !isMin ? ' wordcount' : ''),
@@ -686,6 +688,8 @@ function saveServer(id) {
   var fd = new FormData();
   fd.append('id', id);
   fd.append('preset_json', JSON.stringify(buildPayload(id)));
+  // form token (tool.php) — the save is refused without it
+  if (window.TINYMCE_WBCE_FTAN) { fd.append(TINYMCE_WBCE_FTAN[0], TINYMCE_WBCE_FTAN[1]); }
   fetch(TKFG_CONFIG.toolUrl + '&action=save_preset', { method: 'POST', body: fd })
     .then(function (r) { return r.text().then(function (txt) { return { ok: r.ok, txt: txt }; }); })
     .then(function (res) {

@@ -38,7 +38,10 @@ function renderPageTree($pages, $level = 1, $levelLimit = 999)
         $canManageSections = (MANAGE_SECTIONS && $admin->get_permission('pages_modify') && $canModify);
 		$noPermStyle = ($canModifyPage === false) ? 'pagetree-no-edit' : '';
         if ($canManageSections) {
-            $querySections = $database->query('SELECT `module` FROM `' . TABLE_PREFIX . 'sections` WHERE `page_id` = ' . $page['page_id'] . ' AND `module` = "menu_link"');
+            $querySections = $database->query(
+                'SELECT `module` FROM `{TP}sections` WHERE `page_id` = ? AND `module` = ?',
+                [$page['page_id'], 'menu_link']
+            );
             if ($querySections->numRows() > 0) {
                 $canManageSections = false;
                 $menu_link = true;
@@ -49,6 +52,7 @@ function renderPageTree($pages, $level = 1, $levelLimit = 999)
             '{MENU_TITLE}' => $page['menu_title'],
             '{PAGE_TITLE}' => $page['page_title'],
             '{PAGE_ID}' => $page['page_id'],
+            '{LANG_FLAG}' => (defined('PAGE_LANGUAGES') && PAGE_LANGUAGES) ? '<img src="'.WB_URL.'/languages/'.$page['language'].'.svg" style="width:14px" alt="'.$page['language'].'">' : '',
             '{pageIDKEY}' => $admin->getIDKEY($page['page_id']),
             '{modifySectionsURL}' => '../pages/sections.php?page_id=' . $page['page_id'],
             '{modifyPageURL}' => '../pages/modify.php?page_id=' . $page['page_id'],
@@ -87,7 +91,7 @@ function renderPageTree($pages, $level = 1, $levelLimit = 999)
                         <br/>
                         <small>{PAGE_TITLE}</small>
                     </td>
-                    <td class="id">{PAGE_ID}</td>
+                    <td class="id" style="width: 40px">{LANG_FLAG} {PAGE_ID}</td>
                     <td class="modify">
                         <?php if ($canModifyPage) { ?>
                             <a href="{modifyPageURL}" title="<?= $HEADING['MODIFY_PAGE'] ?>"><i
@@ -112,6 +116,7 @@ function renderPageTree($pages, $level = 1, $levelLimit = 999)
                         <?php } ?>
                     </td>
                     <td class="btndesk">
+                        
                         <?php if ($page['visibility'] != 'deleted' && $page['visibility'] != 'none') { ?>
                             <a href="{frontendViewURL}" target="_blank" title="<?= $TEXT['VIEW'] ?> (Frontend)"><i
                                         class="fa fa-desktop" aria-hidden="true"></i></a>
@@ -119,13 +124,13 @@ function renderPageTree($pages, $level = 1, $levelLimit = 999)
                     </td>
                     <td class="btnup">
                         <?php if ($canMoveUp) { ?>
-                            <a href="../pages/move_up.php?page_id={PAGE_ID}" title="<?= $TEXT['MOVE_UP'] ?>"><i
+                            <a href="../pages/move_up.php?page_id={PAGE_ID}&amp;movekey=<?= $admin->pagesMoveKey() ?>" title="<?= $TEXT['MOVE_UP'] ?>"><i
                                         class="fa fa-chevron-circle-up" aria-hidden="true"></i></a>
                         <?php } ?>
                     </td>
                     <td class="btndown">
                         <?php if ($canMoveDown) { ?>
-                            <a href="../pages/move_down.php?page_id={PAGE_ID}" title="<?= $TEXT['MOVE_DOWN'] ?>"><i
+                            <a href="../pages/move_down.php?page_id={PAGE_ID}&amp;movekey=<?= $admin->pagesMoveKey() ?>" title="<?= $TEXT['MOVE_DOWN'] ?>"><i
                                         class="fa fa-chevron-circle-down" aria-hidden="true"></i></a>
                         <?php } ?>
                     </td>

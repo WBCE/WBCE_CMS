@@ -274,7 +274,7 @@
                         <?php endif; ?>
                         </td>
                         <td style="width:20px">
-                            <a href="javascript: confirm_link('<?php echo $TEXT['ARE_YOU_SURE']; ?>', '<?php echo WB_URL; ?>/modules/news_img/delete_group.php?page_id=<?php echo $page_id; ?>&amp;group_id=<?php echo $group['id_key']; ?>');" title="<?php echo $TEXT['DELETE']; ?>">
+                            <a href="javascript: confirm_link('<?php echo $TEXT['ARE_YOU_SURE']; ?>', '<?php echo WB_URL; ?>/modules/news_img/delete_group.php?page_id=<?php echo $page_id; ?>&amp;section_id=<?php echo $section_id; ?>&amp;group_id=<?php echo $group['id_key']; ?>');" title="<?php echo $TEXT['DELETE']; ?>">
                                 <span class="fa fa-fw fa-close nwi-delete"></span>
                             </a>
                         </td>
@@ -313,7 +313,7 @@
                         </tr>
                     </thead>
                 <tbody>
-<?php foreach($tags as $tag): $tag_id_key = (defined('WB_VERSION') && (version_compare(WB_VERSION, '2.8.3', '>'))) ? $tag['tag_id'] : $admin->getIDKEY($tag['tag_id']); ?>
+<?php foreach($tags as $tag): $tag_id_key = (defined('WB_VERSION') && (version_compare(WB_VERSION, '2.8.3', '>'))) ? $tag['tag_id'] : $admin->getIDKEY($tag['tag_id'], 'tag'); ?>
                     <tr>
                         <td style="width:20px">
                             <a href="<?php echo WB_URL; ?>/modules/news_img/modify_tag.php?page_id=<?php echo $page_id; ?>&amp;section_id=<?php echo $section_id; ?>&amp;tag_id=<?php echo $tag_id_key; ?>" title="<?php echo $TEXT['MODIFY']; ?>">

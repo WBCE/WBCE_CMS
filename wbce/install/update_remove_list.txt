@@ -65,6 +65,12 @@
 [FRAMEWORK]/class.frontend.php
 [FRAMEWORK]/wsession.php         // replaced by WbceSession
 [FRAMEWORK]/dbsession.php        // replaced by [FRAMEWORK]/WbceDbSession
+[FRAMEWORK]/class.wb.php         // 1.6.x; class Wb is an alias of Wbce now (a stale copy is a fatal error)
+[FRAMEWORK]/class.login.php      // 1.6.x; replaced by [FRAMEWORK]/Login.php
+[FRAMEWORK]/class.settings.php   // 1.6.x; replaced by [FRAMEWORK]/Settings.php
+
+# Include
+[INCLUDE]/captcha.php                    // WB 2.7 image captcha, unused; rendered the session's captcha answer as an image
 
 # Include / Sensio
 [INCLUDE]/Sensio/Twig/TwigConnect.php
@@ -97,6 +103,13 @@
 
 # Languages
 [LANGUAGES]/SE.php
+
+# Search — the legacy search engine; /search/ is WBCE Search (core module),
+# highlighting is WbceSearchHighlighter (1.7.0)
+[ROOT]/search/search.php
+[ROOT]/search/search_modext.php
+[ROOT]/search/search_convert.php
+[ROOT]/search/search_convert_ul.php
 
 # Modules
 [MODULES]/captcha_control/FTAN_SUPPORTED
@@ -132,6 +145,12 @@
 [TEMPLATE]/argos_theme_reloaded/templates/groups_form.htt
 [TEMPLATE]/argos_theme_reloaded/templates/users.htt
 [TEMPLATE]/argos_theme_reloaded/templates/users_form.htt
+[TEMPLATE]/argos_theme_reloaded/templates/error.htt
+[TEMPLATE]/argos_theme_reloaded/templates/success.htt
+[TEMPLATE]/argos_theme_reloaded/templates/media.htt              // old media manager, replaced by elFinder
+[TEMPLATE]/argos_theme_reloaded/templates/media_browse.htt
+[TEMPLATE]/argos_theme_reloaded/templates/media_rename.htt
+[TEMPLATE]/argos_theme_reloaded/templates/setparameter.htt
 
 [TEMPLATE]/wbce_flat_theme/templates/admintools.htt             // replaced by Twig
 [TEMPLATE]/wbce_flat_theme/templates/login.htt
@@ -144,6 +163,10 @@
 [TEMPLATE]/wbce_flat_theme/templates/groups_form.htt
 [TEMPLATE]/wbce_flat_theme/templates/users.htt
 [TEMPLATE]/wbce_flat_theme/templates/users_form.htt
+[TEMPLATE]/wbce_flat_theme/templates/media.htt                   // old media manager, replaced by elFinder
+[TEMPLATE]/wbce_flat_theme/templates/media_browse.htt
+[TEMPLATE]/wbce_flat_theme/templates/media_rename.htt
+[TEMPLATE]/wbce_flat_theme/templates/setparameter.htt
 
 [TEMPLATE]/wbce_flat_theme/css/themeextended.css
 [TEMPLATE]/wbce_flat_theme/images/preloader_blue.gif
@@ -155,6 +178,7 @@
 # === DIRECTORIES TO REMOVE ===
 
 [ROOT]/log/
+[ROOT]/var/modules/elfinder/.tmb/          // elFinder thumbnails now in temp/modules/elfinder/thumbs (var/ has no exceptions)
 [ACCOUNT]/email_templates/                 // old email templates
 [ACCOUNT]/functions/
 [ACCOUNT]/languages/
@@ -163,16 +187,17 @@
 [ADMIN]/pages/page_tree/icons/
 [ADMIN]/themes/
 [INCLUDE]/Doctrine/                        // no longer used
-[INCLUDE]/phpmailer/
+[INCLUDE]/phpmailer/                      // old lowercase copy; removed only with this exact spelling (keeps include/PHPMailer/ on Windows)
 [INCLUDE]/Sensio/Twig/lib/
 [INCLUDE]/quickSkin_alpha/
 [INCLUDE]/idna_convert/                   // obsolete since 1.7.0 
 [INCLUDE]/FlashMessages/                  // obsolete since 1.7.0. MessageBox is a standalone class now 
 [INCLUDE]/jscalendar/                     // obsolete since 1.7.0. Replaced with date_time_picker/flatpickr
-[MODULES]/ckeditor/ckeditor/filemanager/
-[MODULES]/ckeditor/ckeditor/plugins/wsc/
-[MODULES]/ckeditor/ckeditor/plugins/flash/
-[MODULES]/ckeditor/ckeditor/plugins/oembed/
+[INCLUDE]/MarkdownReader/                 // 1.6.x; replaced by modules/MarkdownWbce (old reader.php read any file)
+[INCLUDE]/editarea/                       // obsolete since 1.7.0. Replaced with CodeMirror
+[INCLUDE]/yui/                            // obsolete since 1.7.0. No longer used
+[MODULES]/ckeditor/                       // CKEditor 4 (end of life) no longer shipped, replaced by tinymce_wbce
+[MODULES]/logrotate/                      // 1.6.x snippet rotating php_error.log; the errorlogger handles the logs now
 [MODULES]/ckeditordev/ckeditor/filemanager/
 [MODULES]/ckeditordev/ckeditor/plugins/wsc/
 [MODULES]/ckeditordev/ckeditor/plugins/flash/
@@ -191,6 +216,10 @@
 [MODULES]/jsadmin/images/
 [MODULES]/jsadmin/languages/
 [MODULES]/wrapper/languages/
+[MODULES]/SecureFormSwitcher/templates/
+[MODULES]/SecureFormSwitcher/backend.css     // replaced by twig/tool.twig (1.4.0)
+[MODULES]/jsadmin/move_to.php                // unkeyed position writes, replaced by IDKEY endpoints
+[MODULES]/news_img/README.nl.md              // renamed to README_NL.md
 [TEMPLATE]/advancedThemeWbFlat/
 [TEMPLATE]/argos_theme/
 [TEMPLATE]/argos_theme_classic/

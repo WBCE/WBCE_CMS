@@ -213,6 +213,9 @@ final class AssetQueue
     /** Dedup map — 'type|/abs/path' → true; catches same file under different URL forms
      *  (token syntax vs full URL, root vs assets/ path, etc.) */
     private array  $seenPaths  = [];
+
+    /** @var array<string,string> Asset files not found in this request (file => where), for the admin console */
+    private array  $missing    = [];
     /** {TOKEN} → URL map, populated in __construct, extensible via addUrlToken() */
     private array  $urlTokens  = [];
 
@@ -713,10 +716,20 @@ final class AssetQueue
      *          'add'     — always insert at $position even if a matching tag exists
      */
     public static function insertMeta(
-        string $nameOrTag,
-        string $contentOrAction = 'replace',
-        string $position        = 'head_middle'
+        string|array $nameOrTag,
+        string       $contentOrAction = 'replace',
+        string       $position        = 'head_middle'
     ): void {
+        // Array form:
+        //   I::insertMeta(['property' => 'og:title', 'content' => $title])
+        // Every value is escaped and any attribute is allowed - so this is the
+        // form to use for Open Graph, where the two-string shorthand cannot
+        // help (it can only write name=) and the raw-tag form escapes nothing.
+        if (is_array($nameOrTag)) {
+            self::insertMetaTag($nameOrTag, $contentOrAction, $position);
+            return;
+        }
+
         $nameOrTag = trim($nameOrTag);
         if ($nameOrTag === '') return;
 
@@ -762,39 +775,129 @@ final class AssetQueue
         $inst->enqueue('title', $text, $inst->normalizePos($position, 'title'), ['action' => $action], '');
     }
 
-    // ── WBCE compat — old array-based meta API ────────────────────────────────
+    // ── Attribute-array meta API ──────────────────────────────────────────────
 
     /**
-     * Legacy array-based meta insertion.  Kept for module compatibility.
-     * The array keys become HTML attributes; 'setname', 'overwrite', 'append',
-     * 'setsave', 'position' are silently ignored.
+     * Build and queue a <meta> tag from an attribute array.
      *
-     *   I::insertMetaTag(['name' => 'description', 'content' => 'Hello'])
-     *   I::insertMetaTag(['http-equiv' => 'refresh', 'content' => '0;url=…'])
-     *   I::insertMetaTag(['charset' => 'UTF-8'])
+     * This is the SAFE form, and the one to reach for whenever a value is not a
+     * literal you wrote yourself: every key and value is escaped, and any
+     * attribute may be used — including property=, which the two-string
+     * shorthand of insertMeta() cannot produce. Handing an editor-supplied
+     * value to the raw-tag form instead escapes nothing, and a single quote in
+     * that value is enough to tear the tag apart.
+     *
+     *   I::insertMetaTag(['name'       => 'description', 'content' => $text])
+     *   I::insertMetaTag(['property'   => 'og:title',    'content' => $title])
+     *   I::insertMetaTag(['http-equiv' => 'refresh',     'content' => '0;url=…'])
+     *   I::insertMetaTag(['charset'    => 'UTF-8'])
+     *
+     * WBCE's old call keys ('setname', 'overwrite', 'append', 'setsave',
+     * 'position') are accepted and ignored, so legacy call sites keep working.
      */
-    public static function insertMetaTag(array $data): void
-    {
+    public static function insertMetaTag(
+        array  $data,
+        string $action   = 'replace',
+        string $position = 'head_middle'
+    ): void {
         if (empty($data)) return;
 
         // Special case: charset only — <meta charset="…">
         if (isset($data['charset']) && $data['charset'] !== '') {
-            $tag = '<meta charset="' . htmlspecialchars($data['charset'], ENT_QUOTES, 'UTF-8') . '">';
-            self::insertMeta($tag, 'replace', 'head_middle');
+            $tag = '<meta charset="'
+                 . htmlspecialchars((string)$data['charset'], ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+                 . '">';
+            self::insertMeta($tag, $action, $position);
             return;
         }
 
         $skip = ['setname', 'overwrite', 'append', 'setsave', 'position'];
         $tag  = '<meta';
+        $hasContent = false;
         foreach ($data as $k => $v) {
             if (in_array($k, $skip, true)) continue;
-            $tag .= ' ' . htmlspecialchars((string)$k, ENT_QUOTES, 'UTF-8')
-                 .  '="' . htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8') . '"';
+            if ($v === null || $v === '') continue;
+            if ($k === 'content') $hasContent = true;
+            $tag .= ' ' . htmlspecialchars((string)$k, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+                 .  '="' . htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
         }
         $tag .= '>';
 
-        self::insertMeta($tag, 'replace', 'head_middle');
+        // An empty value means "nothing to say", not "say it emptily". Emitting
+        // <meta property="og:image"> with no content would be worse than
+        // omitting the tag, and a fallback chain that resolves to nothing is
+        // the normal case, not an error.
+        if (!$hasContent) return;
+
+        self::insertMeta($tag, $action, $position);
     }
+
+    /**
+     * Build and queue a <link> tag for the document head.
+     *
+     * Same escaping guarantee as insertMetaTag(). Identified by rel — and by
+     * rel+hreflang for alternates, so a page may carry one canonical and many
+     * language alternates without them colliding with each other.
+     *
+     *   I::insertLink(['rel' => 'canonical', 'href' => $url])
+     *   I::insertLink(['rel' => 'alternate', 'hreflang' => 'en', 'href' => $enUrl])
+     *
+     * This is for metadata links. Stylesheets go through insertCssFile(), which
+     * also handles minification, bundling and cache busting.
+     */
+    public static function insertLink(
+        array  $attrs,
+        string $action   = 'replace',
+        string $position = 'head_middle'
+    ): void {
+        // Same rule as insertMetaTag(): a link with no target says nothing.
+        if (empty($attrs['rel'])) return;
+        if (array_key_exists('href', $attrs) && ($attrs['href'] === null || $attrs['href'] === '')) return;
+
+        $tag = '<link';
+        foreach ($attrs as $k => $v) {
+            if ($v === null || $v === '') continue;
+            $tag .= ' ' . htmlspecialchars((string)$k, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
+                 .  '="' . htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '"';
+        }
+        $tag .= '>';
+
+        $inst = self::getInstance();
+        $inst->enqueue('meta', $tag, $inst->normalizePos($position, 'meta'), ['action' => $action], '');
+    }
+
+    /**
+     * Queue a JSON-LD block for the document head.
+     *
+     * Takes the data as an array, not a pre-built string: json_encode() with
+     * JSON_HEX_TAG is the only reliable way to stop a value that contains
+     * "</script>" from ending the block early. insertJsCode() is NOT an
+     * alternative — it strips the <script> wrapper and re-adds its own without
+     * the type, which makes the browser execute the JSON as JavaScript.
+     *
+     *   I::insertJsonLd(['@context' => 'https://schema.org', '@type' => 'BlogPosting', …])
+     *
+     * $id groups blocks: the same id replaces, different ids coexist — a page
+     * may legitimately carry several (e.g. an Article plus a BreadcrumbList).
+     */
+    public static function insertJsonLd(
+        array  $data,
+        string $id       = 'jsonld',
+        string $position = 'head_late'
+    ): void {
+        if (empty($data)) return;
+
+        $json = json_encode(
+            $data,
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP
+        );
+        if ($json === false) return;
+
+        $tag  = '<script type="application/ld+json">' . $json . '</script>';
+        $inst = self::getInstance();
+        $inst->enqueue('meta', $tag, $inst->normalizePos($position, 'meta'), ['action' => 'replace'], $id);
+    }
+
 
     // ── WBCE compat — URL tokens ──────────────────────────────────────────────
 
@@ -934,6 +1037,9 @@ final class AssetQueue
             $content = preg_replace('/[ \t]*<!--\(PH\)\s[^-]*-->(\r?\n)?/', '', $content) ?? $content;
             $inst->scan($content);
             $inst->inject($content);
+            if ($inst->debug && $inst->missing && $inst->isAdmin()) {
+                $inst->injectMissingScript($content);
+            }
             $inst->reset();
             return true;
         } catch (Throwable $e) {
@@ -973,11 +1079,26 @@ final class AssetQueue
 
     // ── Internal: admin check & debug output ──────────────────────────────────
 
+    /**
+     * A logged-in member of the administrators group (group 1), as
+     * Wbce::isAdmin() — not just anyone logged in. Gates the console
+     * diagnostics, ASSETS_MINIFY_DEBUG and the CTRL+F5 font refresh.
+     */
     private function isAdmin(): bool
     {
-        return isset($_SESSION['USER_ID'])
-            && is_numeric($_SESSION['USER_ID'])
-            && (int)$_SESSION['USER_ID'] > 0;
+        if (!isset($_SESSION['USER_ID']) || !is_numeric($_SESSION['USER_ID']) || (int) $_SESSION['USER_ID'] < 1) {
+            return false;
+        }
+        $groups = array_map('trim', explode(',', (string) ($_SESSION['GROUPS_ID'] ?? $_SESSION['GROUP_ID'] ?? '')));
+        return in_array('1', $groups, true);
+    }
+
+    /** Remember a missing asset file for the admin console (ASSET_QUEUE_DEBUG). */
+    private function noteMissing(string $file, string $where): void
+    {
+        if ($this->debug) {
+            $this->missing[strtok($file, '?#') ?: $file] = $where;
+        }
     }
 
     /**
@@ -1027,16 +1148,32 @@ final class AssetQueue
 
     private function injectDebugScript(string &$content, Throwable $e): void
     {
-        $msg   = addslashes($e->getMessage());
-        $file  = addslashes(basename($e->getFile()));
-        $line  = $e->getLine();
-        $trace = addslashes(str_replace(["\r\n", "\n", "\r"], '\n', $e->getTraceAsString()));
+        $text = '[I] ' . $e->getMessage() . "\n"
+              . 'File: ' . basename($e->getFile()) . '  Line: ' . $e->getLine() . "\n"
+              . "Stack:\n" . $e->getTraceAsString();
+        $this->injectConsole($content, 'error', $text);
+    }
 
+    /** console.warn() listing the asset files that were not found on this page. */
+    private function injectMissingScript(string &$content): void
+    {
+        $text = '[I] AssetQueue: ' . count($this->missing) . " asset file(s) not found on this page:";
+        foreach ($this->missing as $file => $where) {
+            $text .= "\n  " . $file . '  (' . $where . ')';
+        }
+        $this->injectConsole($content, 'warn', $text);
+    }
+
+    /** Append a console.<level>() call before </body> — admins only, ASSET_QUEUE_DEBUG=true. */
+    private function injectConsole(string &$content, string $level, string $text): void
+    {
+        // json_encode: a quote, line break or "</script>" in a path or message
+        // must not break out of the script
+        $js = json_encode($text, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT
+                               | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
         $script = "\n<script>\n"
                 . "/* I/AssetQueue debug — admin only, ASSET_QUEUE_DEBUG=true */\n"
-                . "console.error('[I] ' + '$msg\\n'"
-                . " + 'File: $file  Line: $line\\n'"
-                . " + 'Stack:\\n$trace');\n"
+                . "console." . $level . "(" . $js . ");\n"
                 . "</script>\n";
 
         $pos = strripos($content, '</body>');
@@ -1315,7 +1452,7 @@ final class AssetQueue
                     foreach ($sources as $file) {
                         $path = $this->resolveLocalPath($file);
                         if ($path) { $minifier->add($path); $hasSource = true; }
-                        elseif ($this->debug) error_log("I (combine): source not found: $file");
+                        else { $this->noteMissing($file, 'bundle source not found'); if ($this->debug) error_log("I (combine): source not found: $file"); }
                     }
                     if ($hasSource) {
                         $minifier->minify($cacheFile); // writes file + rewrites url() paths
@@ -1327,7 +1464,7 @@ final class AssetQueue
                     foreach ($sources as $file) {
                         $path = $this->resolveLocalPath($file);
                         if ($path) { $minifier->add($path); $hasSource = true; }
-                        elseif ($this->debug) error_log("I (combine): source not found: $file");
+                        else { $this->noteMissing($file, 'bundle source not found'); if ($this->debug) error_log("I (combine): source not found: $file"); }
                     }
                     if ($hasSource) {
                         $minifier->minify($cacheFile);
@@ -1355,8 +1492,9 @@ final class AssetQueue
                     if ($trimmed !== '') {
                         $combined .= ($type === 'js' ? rtrim($trimmed, ';') . ";\n" : $trimmed . "\n");
                     }
-                } elseif ($this->debug) {
-                    error_log("I (combine): source not found: $file");
+                } else {
+                    $this->noteMissing($file, 'bundle source not found');
+                    if ($this->debug) error_log("I (combine): source not found: $file");
                 }
             }
             if ($combined === '') return null;
@@ -1717,11 +1855,19 @@ final class AssetQueue
 
     private function enqueuePluginFile(string $type, string $file, string $baseUrl, string $pos): void
     {
-        $url      = $baseUrl . '/' . ltrim($file, '/');
-        $resolved = $this->resolveUrl($url);
-        if ($resolved !== null) {
-            $this->enqueue($type, $resolved, $this->normalizePos($pos, $type), [], '');
-        }
+        // Queue the CLEAN url — same convention insertCssFile()/insertJsFile()
+        // and cacheFileUrl() already document: resolveUrl() runs exactly once,
+        // in buildHtml() at output time. Pre-resolving here too (as this used
+        // to) queued an ALREADY-busted URL, so buildHtml()'s own resolveUrl()
+        // call busted it a second time whenever OPF_ASSETS_CACHE_BUSTING is
+        // on — harmless (still a valid, uniquely-changing URL) but doubled
+        // query params on every template/plugin asset. Found in WBCE_SQLITE
+        // while turning that flag on for a template asset (site.css); same
+        // function, byte-identical bug here. A missing file is still caught,
+        // just later: buildHtml()'s 'css'/'js' cases already skip emitting a
+        // tag when resolveUrl() returns null there.
+        $url = $baseUrl . '/' . ltrim($file, '/');
+        $this->enqueue($type, $url, $this->normalizePos($pos, $type), [], '');
     }
 
     /** Lazy getter — FontCache is only instantiated when fonts are actually used. */
@@ -2224,12 +2370,8 @@ final class AssetQueue
 
                 } elseif ($entry['type'] === 'meta') {
                     if (($entry['attrs']['action'] ?? 'replace') === 'replace') {
-                        $id = $this->metaIdentifier($entry['item']);
-                        if ($id !== null) {
-                            [$attr, $val] = $id;
-                            $pattern = '/<meta\b[^>]*\b'
-                                     . preg_quote($attr, '/') . '\s*=\s*["\']'
-                                     . preg_quote($val,  '/') . '["\'][^>]*>/i';
+                        $pattern = $this->headTagPattern($entry['item']);
+                        if ($pattern !== null) {
                             $head = (string)preg_replace($pattern, $entry['item'], $head, 1, $count);
                             if ($count > 0) continue; // replaced — drop from queue
                         }
@@ -2248,19 +2390,87 @@ final class AssetQueue
     }
 
     /**
-     * Extract the identifying attribute from a <meta> tag so we can locate an
-     * existing matching tag to replace.
-     * Returns e.g. ['name', 'description'] for <meta name="description" …>.
-     * Returns null if no known identifier is present.
+     * Extract the identifying attribute from a queued head tag, so an existing
+     * matching tag can be located and replaced — in the template's own <head>,
+     * and in the queue itself (see enqueue()).
+     *
+     *   <meta name="description" …>            → ['name', 'description']
+     *   <meta property="og:title" …>           → ['property', 'og:title']
+     *   <link rel="canonical" …>               → ['rel', 'canonical']
+     *   <link rel="alternate" hreflang="en" …> → ['rel', 'alternate|en']
+     *   <script type="application/ld+json">    → ['type', 'application/ld+json']
+     *
+     * The hreflang case matters: a page has ONE canonical but many alternates,
+     * so alternates must only collide with the same language, never with each
+     * other. Returns null when no known identifier is present — such a tag is
+     * always appended, never replaced.
      */
     private function metaIdentifier(string $metaTag): ?array
     {
-        foreach (['name', 'property', 'http-equiv'] as $attr) {
-            if (preg_match('/\b' . $attr . '\s*=\s*["\']([^"\']+)["\']/i', $metaTag, $m)) {
-                return [$attr, $m[1]];
-            }
+        $attr = function (string $name) use ($metaTag): ?string {
+            return preg_match('/\b' . preg_quote($name, '/') . '\s*=\s*["\']([^"\']+)["\']/i', $metaTag, $m)
+                ? $m[1]
+                : null;
+        };
+
+        // <link rel="…"> — canonical, alternate/hreflang, amphtml, …
+        if (preg_match('/^\s*<link\b/i', $metaTag)) {
+            $rel = $attr('rel');
+            if ($rel === null) return null;
+            $hreflang = $attr('hreflang');
+            return ['rel', $hreflang !== null ? $rel . '|' . $hreflang : $rel];
+        }
+
+        // <script type="…"> — JSON-LD and friends
+        if (preg_match('/^\s*<script\b/i', $metaTag)) {
+            $type = $attr('type');
+            return $type !== null ? ['type', $type] : null;
+        }
+
+        foreach (['name', 'property', 'http-equiv'] as $a) {
+            $v = $attr($a);
+            if ($v !== null) return [$a, $v];
         }
         return null;
+    }
+
+    /**
+     * Regex that finds an existing head tag equivalent to $tag — same tag name
+     * AND same identifier. Used to replace in the template's own <head>.
+     *
+     * Built from the tag name of $tag itself rather than a hardcoded <meta>, so
+     * a queued <link rel="canonical"> replaces the template's canonical instead
+     * of matching some unrelated <meta>. Returns null when $tag carries no
+     * identifier — then it can only be appended, never replace anything.
+     */
+    private function headTagPattern(string $tag): ?string
+    {
+        $id = $this->metaIdentifier($tag);
+        if ($id === null) return null;
+        [$attr, $val] = $id;
+
+        if (!preg_match('/^\s*<\s*([a-z0-9-]+)/i', $tag, $m)) return null;
+        $tagName = strtolower($m[1]);
+
+        // A composite identifier (rel="alternate" + hreflang="en" → "alternate|en")
+        // has to match as two separate attributes, not as one literal value.
+        if (str_contains($val, '|')) {
+            [$relVal, $hreflang] = explode('|', $val, 2);
+            return '/<' . preg_quote($tagName, '/') . '\b(?=[^>]*\b'
+                 . preg_quote($attr, '/') . '\s*=\s*["\']' . preg_quote($relVal, '/') . '["\'])'
+                 . '(?=[^>]*\bhreflang\s*=\s*["\']' . preg_quote($hreflang, '/') . '["\'])'
+                 . '[^>]*>/i';
+        }
+
+        // <script> is not self-closing — its pattern must span to </script>.
+        if ($tagName === 'script') {
+            return '/<script\b[^>]*\b' . preg_quote($attr, '/') . '\s*=\s*["\']'
+                 . preg_quote($val, '/') . '["\'][^>]*>.*?<\/script>/is';
+        }
+
+        return '/<' . preg_quote($tagName, '/') . '\b[^>]*\b'
+             . preg_quote($attr, '/') . '\s*=\s*["\']'
+             . preg_quote($val,  '/') . '["\'][^>]*>/i';
     }
 
     /**
@@ -2443,12 +2653,18 @@ final class AssetQueue
         // relative, root-relative and WB_URL-subdir — so a single lookup covers
         // both the "external same-origin" and the "local path/token" cases.
         if ($this->isExternal($url) && $this->urlToLocalPath($url) === null) {
+            // A URL of this very site whose file is missing still goes out as
+            // it is (the browser shows the 404) — but the admin console names it.
+            if ($this->isOwnUrl($url)) {
+                $this->noteMissing($file, 'not found');
+            }
             return $url;
         }
 
         $path = $this->urlToLocalPath($url);
         if ($path === null) {
             if ($this->debug) error_log("I: file not found: $file");
+            $this->noteMissing($file, 'not found');
             return null;
         }
 
@@ -2477,16 +2693,55 @@ final class AssetQueue
         // filesystem — is_file('…/foo.css?1712345678') is always false.
         $bare = strtok($path, '?#') ?: $path;
 
-        // A token that expanded to a real filesystem path (or a plain CWD-
-        // relative path) — take it as-is.
-        if (!$this->isExternal($bare) && is_file($bare)) {
-            return $bare;
+        // URL forms first: absolute, protocol-relative and root-relative.
+        // urlToLocalPath() only ever looks below WB_PATH. A root-relative URL
+        // must not reach is_file() as it stands: on a sub-directory install
+        // "/kunden/kwk/modules/…" is a path outside open_basedir and every
+        // page view logged a warning.
+        if ($this->isExternal($bare) || str_starts_with($bare, '/')) {
+            $local = $this->urlToLocalPath($path);
+            if ($local !== null) {
+                return $local;
+            }
+            if ($this->isExternal($bare)) {
+                return null;
+            }
         }
 
-        // External, protocol-relative, root-relative, or not yet resolved →
-        // map through urlToLocalPath(), which understands every URL form.
-        $local = $this->urlToLocalPath($path);
-        return ($local !== null && is_file($local)) ? $local : null;
+        // A filesystem path — a {TOKEN} expanded to WB_PATH, a path passed
+        // as such, or a CWD-relative one. Only asked when PHP may look there.
+        return ($this->mayProbePath($bare) && is_file($bare)) ? $bare : null;
+    }
+
+    /**
+     * Whether is_file() may be asked about $path without an open_basedir
+     * warning. Relative paths resolve against the CWD (inside the install)
+     * and are allowed; absolute ones must lie below an open_basedir entry.
+     */
+    private function mayProbePath(string $path): bool
+    {
+        $allowed = (string) ini_get('open_basedir');
+        if ($allowed === '') {
+            return true;
+        }
+
+        $p = str_replace('\\', '/', $path);
+        if (!str_starts_with($p, '/') && !preg_match('~^[A-Za-z]:/~', $p)) {
+            return true;
+        }
+
+        $windows = PHP_OS_FAMILY === 'Windows';
+        foreach (explode(PATH_SEPARATOR, $allowed) as $dir) {
+            $dir = rtrim(str_replace('\\', '/', trim($dir)), '/');
+            if ($dir === '' || $dir === '.') {
+                continue;
+            }
+            $prefix = $dir . '/';
+            if ($windows ? stripos($p, $prefix) === 0 : str_starts_with($p, $prefix)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Build {TOKEN} → URL map for use in strtr(). */
@@ -2585,6 +2840,18 @@ final class AssetQueue
 
         $path = $wbPath . '/' . ltrim($rel, '/');
         return is_file($path) ? $path : null;
+    }
+
+    /** Whether an absolute or protocol-relative URL points into this WBCE install (host + WB_URL path). */
+    private function isOwnUrl(string $url): bool
+    {
+        $wb = defined('WB_URL') ? parse_url(WB_URL) : false;
+        $u  = parse_url(str_starts_with($url, '//') ? 'https:' . $url : $url);
+        if (!$wb || !$u || strcasecmp($u['host'] ?? '', $wb['host'] ?? '') !== 0) {
+            return false;
+        }
+        $base = rtrim($wb['path'] ?? '', '/');
+        return $base === '' || str_starts_with($u['path'] ?? '', $base . '/');
     }
 
     /** Returns true for http://, https://, and protocol-relative // URLs. */
@@ -2710,6 +2977,50 @@ final class AssetQueue
             }
 
             $this->seen[$rawKey] = true;
+        }
+
+        // ── Head-tag dedup ────────────────────────────────────────────────────
+        // 'replace' in injectMetaTitle() only compares against what is already
+        // in the template's <head>. Two queued entries for the same tag never
+        // met, so a config default plus an item override produced TWO
+        // <meta property="og:title"> — and two <link rel="canonical"> make
+        // search engines ignore both. Later call wins, in the earlier call's
+        // position, so ordering stays predictable.
+        if (($type === 'meta' || $type === 'title')
+            && ($attrs['action'] ?? 'replace') === 'replace'
+        ) {
+            $key = ($type === 'title')
+                ? 'title'
+                : ($id !== '' ? 'id:' . $id : null);
+
+            if ($key === null) {
+                $ident = $this->metaIdentifier($item);
+                // No identifier → nothing to collide with; append as-is.
+                if ($ident !== null) $key = $ident[0] . '=' . $ident[1];
+            }
+
+            if ($key !== null) {
+                foreach ($this->queue as $pos => $entries) {
+                    foreach ($entries as $i => $e) {
+                        if ($e['type'] !== $type) continue;
+                        if (($e['attrs']['action'] ?? 'replace') !== 'replace') continue;
+
+                        $eKey = ($type === 'title')
+                            ? 'title'
+                            : (($e['id'] ?? '') !== '' ? 'id:' . $e['id'] : null);
+                        if ($eKey === null) {
+                            $eIdent = $this->metaIdentifier($e['item']);
+                            if ($eIdent === null) continue;
+                            $eKey = $eIdent[0] . '=' . $eIdent[1];
+                        }
+
+                        if ($eKey === $key) {
+                            $this->queue[$pos][$i] = compact('type', 'item', 'attrs', 'id');
+                            return;
+                        }
+                    }
+                }
+            }
         }
 
         $this->queue[$position][] = compact('type', 'item', 'attrs', 'id');
@@ -2840,6 +3151,7 @@ final class AssetQueue
         $this->queue      = [];
         $this->seen       = [];
         $this->seenPaths  = [];
+        $this->missing    = [];
     }
 }
 

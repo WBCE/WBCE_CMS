@@ -30,6 +30,7 @@ if (!defined('WB_PATH')) {
 /* -------------------------------------------------------- */
 
 // Module description
+$module_name = 'Email Output Filter';
 $module_description = 'A tool to configure the basic output filter of WB(CE)';
 
 // Headings and text outputs
@@ -54,5 +55,8 @@ $OPF['DROPLETS'] = 'Droplets filter';
 $OPF['WBLINK'] = 'WB-Link Filter';
 $OPF['INSERT'] = 'CSS, JS, Meta Insert Filter';
 $OPF['JS_MAILTO'] = 'Use Javascript on Mailtofilter';
+$OPF['JS_TEXT'] = 'Javascript for visible addresses';
+$OPF['JS_TEXT_HINT'] = 'The address is then absent from the source entirely and only written in by the browser. <strong>Without JavaScript it is not visible</strong> – there is deliberately no fallback text. This includes addresses shown as link text; for links also turn on JavaScript for the mailto filter, otherwise the address stays in the link target.';
+$OPF['REPLACEMENT_HINT'] = '<strong>Leave both fields empty</strong> for the recommended variant without JavaScript: the address is encoded character by character as HTML entities, with <code>@</code> and <code>.</code> additionally wrapped in <code>&lt;span&gt;</code>. Visitors read <code>max@example.com</code>. This stops simple harvesters, but entities are easy to decode — only the JavaScript mode keeps the address out of the source.';
 $OPF['SHORT_URL'] = 'Use short url filter';
 $OPF['CSS_TO_HEAD'] = 'Use CSS to head';

@@ -147,6 +147,20 @@ $TXT['target_version']          = 'Doelversie';
 $TXT['upgrade_warning']         = 'Het updatescript wijzigt de bestaande database en bestandsstructuur. Het wordt <strong>sterk aanbevolen</strong> om een volledige back-up te maken van de bestanden en de gehele database voordat u doorgaat.';
 $TXT['upgrade_confirm']         = 'Ik bevestig dat ik een handmatige back-up heb gemaakt van de map <tt>%s</tt> en de database.';
 $TXT['proceed_upgrade']         = 'Doorgaan met de upgrade';
+// modules die niet werken met deze versie (update.php, moduleGate())
+$TXT['gate_heading']            = 'Modules die een nieuwe versie nodig hebben';
+$TXT['gate_subheading']         = 'Deze geïnstalleerde modules werken zo niet met deze WBCE-versie.';
+$TXT['gate_intro']              = 'De update kan worden uitgevoerd, maar daarna hebben deze modules een nieuwere versie nodig. Leg die het best nu al klaar — de links leiden naar de Add-on Repository.';
+$TXT['gate_site_note']          = 'Zolang deze versie actief is, werkt de website of de backend niet.';
+$TXT['gate_failed']             = 'Module "%s" kon niet worden geladen:';
+$TXT['gate_failed_hint']        = 'De module gebruikt iets wat deze WBCE-versie niet meer heeft. Zoek naar een nieuwere versie van de module.';
+$TXT['gate_deactivate']         = '%s deactiveren tot er een nieuwere versie is geïnstalleerd (aanbevolen) — met de installatie wordt de module weer actief.';
+$TXT['gate_confirm']            = 'Doorgaan — ik weet wat er na de update moet gebeuren.';
+$TXT['gate_not_confirmed']      = 'De update is niet gestart: bevestig eerst de opmerkingen over de modules (pagina opnieuw laden).';
+$TXT['gate_deactivated']        = 'Module "%s" gedeactiveerd tot er een nieuwere versie is geïnstalleerd';
+$TXT['kept_deactivated']        = 'Module "%s" blijft gedeactiveerd, zoals voor de update';
+$TXT['rec_heading']             = 'Aanbevolen module-updates';
+$TXT['rec_subheading']          = 'Ze houden de update niet tegen — toch is het raadzaam deze modules bij te werken.';
 
 $TXT['db_table_is_ready']       = 'Tabel `%s` is gereed';
 $TXT['db_field_added_to_table'] = ' Veld `%s` is toegevoegd aan tabel `%s`';

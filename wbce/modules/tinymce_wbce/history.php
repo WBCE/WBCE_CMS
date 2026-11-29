@@ -35,6 +35,41 @@ if (!function_exists('tinymce_wbce_history_ensure_table')) {
     }
 
     /**
+     * The page a history context belongs to: int page id, 0 for a page or
+     * section that no longer exists, null for a context without a page
+     * (an AdminTool, the preset configurator).
+     *
+     * The context comes from the browser, so history_ajax.php checks the
+     * user's right on this page before it reads or writes — otherwise an
+     * editor could read the versions of any section by naming its key.
+     *   key:<module>-section-<N>      → the page of section N
+     *   <path>?…page_id=N…|<editor>   → page N
+     *   <path>?…section_id=N…|<editor>→ the page of section N
+     */
+    function tinymce_wbce_history_page_id(string $context): ?int
+    {
+        global $database;
+        $sectionPage = static fn (int $sid): int => (int) $database->fetchValue(
+            "SELECT `page_id` FROM `{TP}sections` WHERE `section_id` = ?",
+            [$sid]
+        );
+
+        if (preg_match('/^key:[A-Za-z0-9_\-]+-section-(\d+)$/', $context, $m)) {
+            return $sectionPage((int) $m[1]);
+        }
+
+        $url = explode('|', $context, 2)[0];
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        if (isset($query['page_id']) && is_scalar($query['page_id'])) {
+            return (int) $query['page_id'];
+        }
+        if (isset($query['section_id']) && is_scalar($query['section_id'])) {
+            return $sectionPage((int) $query['section_id']);
+        }
+        return null;
+    }
+
+    /**
      * History settings for a given preset (they live per toolbar preset in
      * tinymce_cfg now). Falls back to the default preset when $presetId is null
      * or unknown, and to safe defaults if the config can't be read.

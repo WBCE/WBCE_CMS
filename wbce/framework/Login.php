@@ -46,6 +46,11 @@ class Login extends Admin
     private string $url        = '';
     private bool   $nocaptcha  = false;
 
+    // The field names the credentials were actually read from — the form
+    // may rename them (SMART_LOGIN), see readCredentials()
+    private string $postedUserField = 'username';
+    private string $postedPassField = 'password';
+
 
     // =====================================================================
     //  Constructor
@@ -160,9 +165,16 @@ class Login extends Admin
      */
     private function readCredentials(): void
     {
-        // The field names may be customized (anti-bot measure)
-        $userField = $this->get_post('username_fieldname') ?: $this->username_fieldname;
-        $passField = $this->get_post('password_fieldname') ?: $this->password_fieldname;
+        // The field names may be customized (anti-bot measure). They come
+        // from the request, so checkCaptcha() must look at these same
+        // names — not the configured ones — or a client could pick names
+        // of its own and skip the captcha.
+        $userField = $this->get_post('username_fieldname');
+        $passField = $this->get_post('password_fieldname');
+        $userField = (is_string($userField) && $userField !== '') ? $userField : $this->username_fieldname;
+        $passField = (is_string($passField) && $passField !== '') ? $passField : $this->password_fieldname;
+        $this->postedUserField = $userField;
+        $this->postedPassField = $passField;
 
         if (filter_input(INPUT_POST, $userField)) {
             $this->username = htmlspecialchars(
@@ -213,8 +225,9 @@ class Login extends Admin
             return null;
         }
  
-        $formSubmitted = isset($_POST[$this->username_fieldname])
-                      || isset($_POST[$this->password_fieldname]);
+        // the names readCredentials() read from (see there)
+        $formSubmitted = isset($_POST[$this->postedUserField])
+                      || isset($_POST[$this->postedPassField]);
  
         if (!$formSubmitted) {
             return null;
@@ -239,17 +252,37 @@ class Login extends Admin
     }
 
     /**
-     * Render captcha HTML if needed.
+     * The captcha widget for the form being shown, or '' when the NEXT
+     * attempt needs none.
+     *
+     * Asks the attempt counter afresh rather than $this->nocaptcha: that
+     * one is fixed at the start of the request (it decides whether THIS
+     * attempt had to carry a captcha), so the failed attempt that crosses
+     * the threshold showed a form without the widget, and the next try
+     * ended in "security offense" instead of a captcha to solve.
+     *
+     * Public for the frontend form (account/login.php → form_login.php),
+     * which is rendered outside display_login().
      */
-    private function getCaptchaHtml(): string
+    public function getCaptchaHtml(): string
     {
-        if ($this->nocaptcha) {
+        if ($this->shouldSkipCaptcha()) {
             return '';
         }
- 
+
         ob_start();
         call_captcha('all', '', 'login');
         return ob_get_clean();
+    }
+
+    /**
+     * The messages of this login attempt (wrong password, captcha missing …)
+     * as HTML — for the frontend form, which is rendered outside
+     * display_login(). Also shows flash messages carried over a redirect.
+     */
+    public function renderMessages(): string
+    {
+        return $this->alerts->render();
     }
 
 
@@ -306,10 +339,16 @@ class Login extends Admin
             $_SESSION['LANGUAGE'] = $user['language'];
         }
 
-        // Timezone
-        if (!empty($user['timezone'])) {
-            $_SESSION['TIMEZONE'] = $user['timezone'];
+        // Timezone: a zone name; '' (and '0' from before 1.7.0) = system default.
+        // A number is an old offset in seconds, read as the zone with it.
+        // $_SESSION['TIMEZONE'] keeps the seconds for modules that read it.
+        $zone = DateTimeFormat::storedZone((string) ($user['timezone'] ?? ''));
+        if ($zone !== '') {
+            $_SESSION['TIMEZONE_NAME'] = $zone;
+            $_SESSION['TIMEZONE']      = DateTimeFormat::offsetSeconds($zone);
+            unset($_SESSION['USE_DEFAULT_TIMEZONE']);
         } else {
+            unset($_SESSION['TIMEZONE_NAME'], $_SESSION['TIMEZONE']);
             $_SESSION['USE_DEFAULT_TIMEZONE'] = true;
         }
 
@@ -343,7 +382,7 @@ class Login extends Admin
         $_SESSION['GROUP_NAME']           = [];
         $_SESSION['DEFAULT_MODULE']       = '';
 
-        $firstGroup = true;
+        $groupRows = [];
 
         foreach (explode(',', $this->get_session('GROUPS_ID')) as $groupId) {
             $group = $this->db->fetchRow(
@@ -356,36 +395,20 @@ class Login extends Admin
             $_SESSION['GROUP_NAME'][$groupId] = $group['name'];
 
             // Default page module — taken from the primary group only
-            if ($firstGroup) {
+            if (!$groupRows) {
                 $_SESSION['DEFAULT_MODULE'] = $group['default_module'] ?? '';
             }
 
-            // System permissions — union of all groups
-            if (!empty($group['system_permissions'])) {
-                $_SESSION['SYSTEM_PERMISSIONS'] = array_merge(
-                    $_SESSION['SYSTEM_PERMISSIONS'],
-                    explode(',', $group['system_permissions'])
-                );
-            }
-
-            // Module permissions — intersection (most restrictive)
-            if (!empty($group['module_permissions'])) {
-                $modulePerms = explode(',', $group['module_permissions']);
-                $_SESSION['MODULE_PERMISSIONS'] = $firstGroup
-                    ? $modulePerms
-                    : array_intersect($_SESSION['MODULE_PERMISSIONS'], $modulePerms);
-            }
-
-            // Template permissions — intersection
-            if (!empty($group['template_permissions'])) {
-                $templatePerms = explode(',', $group['template_permissions']);
-                $_SESSION['TEMPLATE_PERMISSIONS'] = $firstGroup
-                    ? $templatePerms
-                    : array_intersect($_SESSION['TEMPLATE_PERMISSIONS'], $templatePerms);
-            }
-
-            $firstGroup = false;
+            $groupRows[] = $group;
         }
+
+        // System permissions united, module/template lists intersected — the
+        // same merge the rights ceiling uses (PermissionManager::mergeRights()),
+        // so what a user may hand out and what he gets at login never differ.
+        $rights = PermissionManager::mergeRights($groupRows);
+        $_SESSION['SYSTEM_PERMISSIONS']   = $rights['system'];
+        $_SESSION['MODULE_PERMISSIONS']   = $rights['module'];
+        $_SESSION['TEMPLATE_PERMISSIONS'] = $rights['template'];
     }
 
 
@@ -401,12 +424,24 @@ class Login extends Admin
     private function isBlocked(): bool
     {
         $clientIp = md5($this->getClientIp());
-        $attempts = (int) $this->db->fetchValue(
-            "SELECT `attempts` FROM `{TP}blocking` WHERE `source_ip` = ? LIMIT 1",
+        $row = $this->db->fetchRow(
+            "SELECT `attempts`, `timestamp` FROM `{TP}blocking` WHERE `source_ip` = ? LIMIT 1",
             [$clientIp]
         );
+        if (!$row) {
+            return false;
+        }
 
-        return $attempts > $this->max_attempts;
+        $attempts = (int) $row['attempts'];
+        if ($attempts <= $this->max_attempts) {
+            return false;
+        }
+
+        // The lockout ends after the same interval increase_attempts() uses to
+        // release it. Without this, a blocked IP stayed blocked until the
+        // weekly cleanup, because it never reaches increase_attempts() again.
+        $interval = time() - (int) $row['timestamp'];
+        return $interval <= $this->timeframe + pow(2, ($attempts - $this->max_attempts)) * $this->login_delay;
     }
 
     /**
@@ -472,27 +507,33 @@ class Login extends Admin
     }
 
     /**
-     * Get the client IP address.
+     * Get the client IP address for the login lockout.
+     *
+     * Forwarding headers are set by the client. X-Forwarded-For is only read
+     * when the request comes from a proxy listed in TRUSTED_PROXIES
+     * (var/config_constants.ini.php, comma-separated); otherwise REMOTE_ADDR
+     * counts. Before, a proxy on the same host (REMOTE_ADDR == SERVER_ADDR)
+     * let any client choose its own IP: dodge the lockout, or lock out others.
      */
     private function getClientIp(): string
     {
-        $headers = [
-            'REMOTE_ADDR',
-            'HTTP_CLIENT_IP',
-            'HTTP_X_FORWARDED_FOR',
-            'HTTP_X_FORWARDED',
-            'HTTP_FORWARDED_FOR',
-            'HTTP_FORWARDED',
-        ];
+        $remote  = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+        $trusted = defined('TRUSTED_PROXIES')
+            ? array_filter(array_map('trim', explode(',', (string) TRUSTED_PROXIES)))
+            : [];
 
-        foreach ($headers as $key) {
-            $val = $_SERVER[$key] ?? getenv($key) ?: null;
-            if ($val && $val !== ($_SERVER['SERVER_ADDR'] ?? '')) {
-                return $val;
+        if ($remote !== '' && in_array($remote, $trusted, true)) {
+            // the right-most address that is not itself a trusted proxy is the
+            // client; anything left of it the client may have written itself
+            $chain = array_map('trim', explode(',', (string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')));
+            for ($i = count($chain) - 1; $i >= 0; $i--) {
+                if (filter_var($chain[$i], FILTER_VALIDATE_IP) && !in_array($chain[$i], $trusted, true)) {
+                    return $chain[$i];
+                }
             }
         }
 
-        return 'UNKNOWN';
+        return $remote !== '' ? $remote : 'UNKNOWN';
     }
 
 

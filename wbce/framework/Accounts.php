@@ -23,9 +23,76 @@ defined('ACCOUNT_TOOL_PATH') or define('ACCOUNT_TOOL_PATH', WB_PATH . '/modules/
 
 class Accounts extends Frontend
 {
+    /** Session key: the return target, from login/signup to the signup form. */
+    public const RETURN_SESSION_KEY = 'SIGNUP_REDIRECT';
+
     public string $accountAdminPath = '';
     public array  $cfg              = [];
     public string $cfgFile          = '';
+
+    /**
+     * Validate a return target for login and signup ("?redirect=").
+     *
+     * Only addresses on this website count: WB_URL followed by "/" or "?"
+     * (a plain prefix check would let "https://example.com.evil.net" pass
+     * for WB_URL "https://example.com"). Returns the part after WB_URL —
+     * "/pages/abo.php?abo=3" — or '' for anything else. The path is what
+     * gets stored; WB_URL is put in front again when it is used, so a
+     * stored target survives a change of domain.
+     */
+    public static function returnPath(string $url): string
+    {
+        $url = trim($url);
+        if ($url === '' || strlen($url) > 1000 || preg_match('/[\x00-\x1F\x7F\\\\]/', $url)) {
+            return '';
+        }
+        if (strncmp($url, WB_URL, strlen(WB_URL)) !== 0) {
+            return '';
+        }
+        $path = substr($url, strlen(WB_URL));
+        if ($path === '') {
+            return '/';
+        }
+        return ($path[0] === '/' || $path[0] === '?') ? $path : '';
+    }
+
+    /** LOGIN_URL, with a return target (a path from returnPath()) if given. */
+    public static function loginUrl(string $returnPath = ''): string
+    {
+        return LOGIN_URL . ($returnPath !== '' ? '?redirect=' . rawurlencode(WB_URL . $returnPath) : '');
+    }
+
+    /** SIGNUP_URL, with a return target (a path from returnPath()) if given. */
+    public static function signupUrl(string $returnPath = ''): string
+    {
+        return SIGNUP_URL . ($returnPath !== '' ? '?redirect=' . rawurlencode(WB_URL . $returnPath) : '');
+    }
+
+    /**
+     * Remember a return target for the signup form. The account pages
+     * themselves (login, signup, confirmation …) are no target: after
+     * signing up, the way back there leads nowhere.
+     */
+    public static function rememberReturnPath(string $returnPath): void
+    {
+        $accountPath = substr(ACCOUNT_URL, strlen(WB_URL)) . '/';
+        if ($returnPath === '' || $returnPath === '/' || str_starts_with($returnPath, $accountPath)) {
+            return;
+        }
+        $_SESSION[self::RETURN_SESSION_KEY] = $returnPath;
+    }
+
+    /** The return target remembered for the signup form, '' if none. */
+    public static function rememberedReturnPath(): string
+    {
+        return self::storedReturnPath((string) ($_SESSION[self::RETURN_SESSION_KEY] ?? ''));
+    }
+
+    /** A stored return path (session, users.signup_redirect) checked again; '' if none or invalid. */
+    public static function storedReturnPath(string $path): string
+    {
+        return $path === '' ? '' : self::returnPath(WB_URL . $path);
+    }
 
     /** Boot: locate config INI and populate $this->cfg. */
     public function __construct()
@@ -117,29 +184,36 @@ class Accounts extends Frontend
     }
 
     /**
-     * Return an ordered list of language file paths for the accounts module:
-     * EN first, then the active locale, with theme-level overrides appended last.
+     * @deprecated since 1.7.0, removed in WBCE 2.x — use loadLanguages().
+     *
+     * Kept so modules that still do
+     *   foreach ($oAccounts->getLanguageFiles() as $f) require_once $f;
+     * do not end in a fatal error: it loads the strings through Lang itself and
+     * returns no files, so the require_once loop does nothing.
      */
     public function getLanguageFiles(): array
     {
-        $langDir = ACCOUNT_TOOL_PATH . '/languages';
-        $files   = [$langDir . '/EN.php'];
+        $this->loadLanguages();
+        return [];
+    }
 
-        if (LANGUAGE !== 'EN') {
-            $langFile = $langDir . '/' . LANGUAGE . '.php';
-            if (is_readable($langFile)) {
-                $files[] = $langFile;
-            }
+    /**
+     * Load the language strings of the accounts module into the Lang registry:
+     * EN first, then the active locale, then the theme-level override
+     * (templates/<DEFAULT_TEMPLATE>/overrides/account/languages/<LANG>.php).
+     *
+     * Through Lang, not require_once: L_() in the Twig templates reads only
+     * the registry, and Lang keeps $TEXT, $TOOL_TXT … in $GLOBALS in sync, so
+     * PHP code reading them directly works as well.
+     */
+    public function loadLanguages(): void
+    {
+        Lang::loadLanguage(ACCOUNT_TOOL_PATH);
+
+        $override = WB_PATH . '/templates/' . DEFAULT_TEMPLATE . '/overrides/account/languages/' . LANGUAGE . '.php';
+        if (is_readable($override)) {
+            Lang::includeFile($override);
         }
-
-        // Theme-level override: EN when active language is EN, active language otherwise.
-        $overrideBase = WB_PATH . '/templates/' . DEFAULT_TEMPLATE . '/overrides/account/languages/';
-        $file = $overrideBase . (LANGUAGE === 'EN' ? 'EN' : LANGUAGE) . '.php';
-        if (is_readable($file)) {
-            $files[] = $file;
-        }
-
-        return $files;
     }
 
     /**
@@ -279,15 +353,8 @@ class Accounts extends Frontend
         $oMailer->Body    = ($htmlBody !== '') ? $htmlBody : nl2br($plainBody);
         $oMailer->AltBody = strip_tags($plainBody, '<a>');
 
-        $oMailer->SMTPAutoTLS = false;
-        $oMailer->SMTPOptions = [
-            'ssl' => [
-                'verify_peer'       => false,
-                'verify_peer_name'  => false,
-                'allow_self_signed' => true,
-            ],
-        ];
-
+        // transport and TLS settings come from Mailer (site settings /
+        // config_mail.php) — not overridden here
         return $oMailer->Send() ? true : $oMailer->ErrorInfo;
     }
 
@@ -363,7 +430,8 @@ class Accounts extends Frontend
      */
     public function userIdFromConfirmcode(string $confirmCode): mixed
     {
-        if (!preg_match('/[0-9a-f]{32}/i', $confirmCode)) {
+        // anchored: the whole id must be the 32-hex code, not merely contain one
+        if (!preg_match('/^[0-9a-f]{32}$/i', $confirmCode)) {
             return false;
         }
         return $this->db->fetchValue(
@@ -379,7 +447,8 @@ class Accounts extends Frontend
             'SELECT `signup_checksum` FROM `{TP}users` WHERE `user_id` = ?',
             [$userId]
         );
-        return $dbChecksum == $checksum;
+        // constant-time, and never true for an empty checksum ('' == '')
+        return $checksum !== '' && is_string($dbChecksum) && hash_equals($dbChecksum, $checksum);
     }
 
     /** Generate a random 13-character password from a safe character set. */
@@ -440,9 +509,13 @@ class Accounts extends Frontend
                 'email'            => $row['email'],
                 'groups'           => $row['user_groups'],
                 'actions'          => sprintf($pryFunc, $row['display_name'], $id, $id) . ' ',
-                'login_when'       => ($row['login_when'] != 0) ? $row['login_when'] + TIMEZONE : '',
-                'profile_url'      => sprintf($toolUrl . '&amp;pos=detail&amp;id=%d&amp;action=edit', $id),
-                'signup_timestamp' => ($row['signup_timestamp'] != 0) ? $row['signup_timestamp'] + TIMEZONE : '',
+                // shifted by TIMEZONE for |date in theme overrides that still use it;
+                // *_ts = the raw UTC timestamp for |datetime (since 1.7.0)
+                'login_when'          => ($row['login_when'] != 0) ? $row['login_when'] + TIMEZONE : '',
+                'login_when_ts'       => (int) $row['login_when'],
+                'profile_url'         => sprintf($toolUrl . '&amp;pos=detail&amp;id=%d&amp;action=edit', $id),
+                'signup_timestamp'    => ($row['signup_timestamp'] != 0) ? $row['signup_timestamp'] + TIMEZONE : '',
+                'signup_timestamp_ts' => (int) $row['signup_timestamp'],
             ];
         }
         return $collection;

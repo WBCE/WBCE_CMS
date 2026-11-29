@@ -15,7 +15,7 @@ defined('WB_PATH') or die("Cannot access this file directly");
 $oAccounts = new Accounts();
 
 // Load Language Files 
-foreach ($oAccounts->getLanguageFiles() as $sLangFile) require_once $sLangFile;
+$oAccounts->loadLanguages();
 
 // Init vars used in the form template
 $username     = ''; 
@@ -98,6 +98,9 @@ if(isset($_POST['signup_form_sent'])){
         if (!Captcha::verify($_POST['captcha'] ?? '')) {
             $errors['IncorrectCaptcha'] = strtr($MESSAGE['MOD_FORM_INCORRECT_CAPTCHA'], ['{SERVER_EMAIL}' => SERVER_EMAIL]);
         }
+    } elseif (Captcha::isAspEnabled() && !Captcha::verifyHoneypotField()) {
+        // ASP without captcha: the honeypot rendered below still has to be checked
+        $errors['IncorrectCaptcha'] = strtr($MESSAGE['MOD_FORM_INCORRECT_CAPTCHA'], ['{SERVER_EMAIL}' => SERVER_EMAIL]);
     }
 
     // ////////////////////////////////////////////////////////////////////////
@@ -118,6 +121,9 @@ if(isset($_POST['signup_form_sent'])){
         $sEmail       = $email;
         $sGroupsID    = $groups_id;
         $sPassword    = $oAccounts->GenerateRandomPassword(); // generate password
+        // where the visitor came from (account/signup.php, login.php): stored
+        // with the account, because the mail may be opened in another browser
+        $sReturnPath  = Accounts::rememberedReturnPath();
         $aInsertUser = array(
             'group_id'         => $sGroupsID,
             'groups_id'        => $sGroupsID,
@@ -130,7 +136,8 @@ if(isset($_POST['signup_form_sent'])){
             'signup_checksum'  => date("Y-m-d H:i:s", time()),
             'signup_timestamp' => time(),
             'signup_confirmcode' => 'signup gid: '.$sGroupsID,
-        ); 	 		
+            'signup_redirect'  => $sReturnPath,
+        );
         $database->insertRow('{TP}users', $aInsertUser);
 
         if ($database->hasError()) {
@@ -148,9 +155,12 @@ if(isset($_POST['signup_form_sent'])){
         $sEmailSubject     = '';
         $sErrorMessage     = $TEXT['ERROR']; //$MESSAGE['GENERIC_ISSUE_MESSAGE'];	
         $sConfirmTimeout   = (string)(time() + 86400); // now + 24hours
-        $sConfirmCode      = md5(md5($sUsername.$sConfirmTimeout).$sConfirmTimeout);
+        // Both random and independent of each other: the code (in both links)
+        // must not be guessable from username and time, and the checksum (only
+        // in the manager's approval link) must not be derivable from the code.
+        $sConfirmCode      = bin2hex(random_bytes(16));
         $sConfirmationUrl  = ACCOUNT_URL.'/confirm.php?id='.$sConfirmCode.'&lc='.$sLC;
-        $sCheckSum         = substr(md5($sConfirmCode), 0, 10);
+        $sCheckSum         = bin2hex(random_bytes(5));
 
         // Template token replacement array (will be added to down the code)
         $aTokenReplace = array( 
@@ -163,10 +173,12 @@ if(isset($_POST['signup_form_sent'])){
             'LOGIN_EMAIL'          => $email,
             'SUPPORT_EMAIL'        => $oAccounts->cfg['support_email'],
             'APPROVAL_LINK'        => $oAccounts->genEmailLinkFromUrl($sConfirmationUrl.'&mng=1&sum='.$sCheckSum),
-            'CONFIRMATION_LINK'    => $oAccounts->genEmailLinkFromUrl($sConfirmationUrl.'&mng=0&sum='.$sCheckSum),
+            // the applicant's link carries no checksum: with it, mng=0 -> mng=1
+            // turned the confirmation into the manager's approval
+            'CONFIRMATION_LINK'    => $oAccounts->genEmailLinkFromUrl($sConfirmationUrl.'&mng=0'),
             'CONFIRMATION_TIMEOUT' => date("Y-m-d H:i:s", $sConfirmTimeout), 
-            'LOGIN_URL'            => ACCOUNT_URL . '/login.php'
-        );	
+            'LOGIN_URL'            => Accounts::loginUrl($sReturnPath)
+        );
         
         // prepare DB upsertRow array
         $aUpdateUser = array(
@@ -210,7 +222,8 @@ if(isset($_POST['signup_form_sent'])){
         // ///////////////////////////////
         $sLocPfX = ACCOUNT_URL ."/signup_continue_page.php?lc=".$sLC."&switch=";
         $checkSend = $oAccounts->sendEmail($sMailTo, $aTokenReplace, $sEmailTemplateName, $sEmailSubject);
-        if ($checkSend === true) {		
+        unset($_SESSION[Accounts::RETURN_SESSION_KEY]);   // stored with the account now
+        if ($checkSend === true) {
             header("Location: " . $sLocPfX . $sOnScreenSwitch);	
         } else {
             header("Location: " . $sLocPfX ."wrong_inputs&sEmailTemplateName:".$sEmailTemplateName."&mail_err=".$checkSend);	
@@ -234,7 +247,8 @@ $aToTwig = array(
     'EMAIL'            => $email, 
     'GDPR_VALUE'       => $gdpr_check, 
     'SHOW_CAPTCHA'     => $show_captcha, 
-    'ASP_HONEYPOTS'    => Captcha::isAspEnabled() ? Captcha::renderHoneypot() : '',
+    // call_captcha() renders the honeypot itself; only without captcha it comes from here
+    'ASP_HONEYPOTS'    => (Captcha::isAspEnabled() && !Captcha::isEnabled()) ? Captcha::renderHoneypot() : '',
     'MESSAGE_BOX'      => $oMsgBox->fetchDisplay(), 
     
     'USER_NAME_ERR'    => $username_error, 
@@ -250,17 +264,20 @@ $oAccounts->useTwigTemplate('form_signup.twig', $aToTwig);
 // patch the database and include the following columns if not already existing:
 // ##########################################################################################
 
-if($database->field_exists('{TP}users', 'signup_confirmcode') == false)
-    $database->field_add('{TP}users', 'signup_confirmcode', "VARCHAR(64) DEFAULT ''");
+if (!$database->fieldExists('{TP}users', 'signup_confirmcode'))
+    $database->addField('{TP}users', 'signup_confirmcode', "VARCHAR(64) DEFAULT ''");
 
-if($database->field_exists('{TP}users', 'signup_checksum') == false)
-    $database->field_add('{TP}users', 'signup_checksum', "VARCHAR(64) DEFAULT ''");
+if (!$database->fieldExists('{TP}users', 'signup_checksum'))
+    $database->addField('{TP}users', 'signup_checksum', "VARCHAR(64) DEFAULT ''");
 
-if($database->field_exists('{TP}users', 'signup_timeout') == false)
-    $database->field_add('{TP}users', 'signup_timeout', "INT(11) NOT NULL DEFAULT '0'");
+if (!$database->fieldExists('{TP}users', 'signup_timeout'))
+    $database->addField('{TP}users', 'signup_timeout', "INT(11) NOT NULL DEFAULT '0'");
 
-if($database->field_exists('{TP}users', 'signup_timestamp') == false)
-    $database->field_add('{TP}users', 'signup_timestamp', "INT(11) NOT NULL DEFAULT '0'");
+if (!$database->fieldExists('{TP}users', 'signup_timestamp'))
+    $database->addField('{TP}users', 'signup_timestamp', "INT(11) NOT NULL DEFAULT '0'");
 
-if($database->field_exists('{TP}users', 'gdpr_check') == false)
-    $database->field_add('{TP}users', 'gdpr_check', "INT(1) NOT NULL DEFAULT '0'");
+if (!$database->fieldExists('{TP}users', 'gdpr_check'))
+    $database->addField('{TP}users', 'gdpr_check', "INT(1) NOT NULL DEFAULT '0'");
+
+if (!$database->fieldExists('{TP}users', 'signup_redirect'))
+    $database->addField('{TP}users', 'signup_redirect', "VARCHAR(1000) NOT NULL DEFAULT ''");

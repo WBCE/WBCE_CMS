@@ -13,9 +13,9 @@ $configPath = realpath(dirname(__FILE__) . '/../../config.php');
 if (!$configPath || !file_exists($configPath)) { die('Access denied'); }
 require_once $configPath;
 
-require_once WB_PATH . '/framework/class.admin.php';
-$admin = new Admin('Pages', 'pages_modify', false, false);
-if (!$admin->is_authenticated()) { die('Access denied'); }
+// Backend editor with page rights only (auth.php)
+require_once __DIR__ . '/auth.php';
+$admin = tinymce_wbce_editor_admin();
 
 Lang::loadLanguage(__DIR__); // languages/EN.php + active language
 

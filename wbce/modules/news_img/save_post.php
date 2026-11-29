@@ -46,6 +46,13 @@ if(!defined('CAT_PATH')) {
     }
 }
 
+// The post must belong to the section modules/admin.php has checked
+if (!mod_nwi_post_in_section($post_id, $section_id)) {
+    $admin->print_error($MESSAGE['PAGES_INSUFFICIENT_PERMISSIONS'], ADMIN_URL.'/pages/modify.php?page_id='.$page_id);
+    $admin->print_footer();
+    exit();
+}
+
 if(!defined('CAT_PATH')) {
     include __DIR__.'/config/wbce_config.php';
 } else {
@@ -57,7 +64,7 @@ $block2 = '';
 
 // Validate all fields
 if ($admin->get_post('title') == '' and $admin->get_post('url') == '') {
-    $post_id_key = $admin->getIDKEY($id);
+    $post_id_key = $admin->getIDKEY($id, 'post');
     if (defined('WB_VERSION') && (version_compare(WB_VERSION, '2.8.3', '>'))) {
     	    $post_id_key = $id;
     }
@@ -87,18 +94,18 @@ $group_id = 0;
 $old_section_id = $section_id;
 $old_page_id = $page_id;
 
-if (!empty($group)) {
-    $gid_value = urldecode($group);
-    $values = unserialize($gid_value);
-    if (!isset($values['s']) or  !isset($values['g']) or  !isset($values['p'])) {
-        header("Location: ".ADMIN_URL."/pages/index.php");
-        exit(0);
-    }
-    if (intval($values['p'])!=0) {
-        $group_id = intval($values['g']);
-        $section_id = intval($values['s']);
-        $page_id = intval($values['p']);
-    }
+// The group select may move the post into a section on another page: only
+// one the user may administer, and the group must belong to it
+$target = mod_nwi_parse_target($admin->get_post('group'));
+if ($target === false) {
+    $admin->print_error($MESSAGE['PAGES_INSUFFICIENT_PERMISSIONS'], ADMIN_URL.'/pages/modify.php?page_id='.$page_id);
+    $admin->print_footer();
+    exit();
+}
+if ($target !== null) {
+    $group_id = $target['g'];
+    $section_id = $target['s'];
+    $page_id = $target['p'];
 }
 
 // Get page link URL
@@ -226,6 +233,9 @@ if ((!($database->is_error()))&&($old_section_id!=$section_id)) {
     // Clean up ordering
     $order = new order(TABLE_PREFIX.'mod_news_img_posts', 'position', 'post_id', 'section_id');
     $order->clean($old_section_id);
+    // The target section changed too (the old one was touched by
+    // modules/admin.php, $update_when_modified) — for search indexes.
+    $admin->touchSection((int) $section_id);
 }
 
 // remove current tags
@@ -249,14 +259,14 @@ if (is_array($tags) && count($tags)>0) {
 
 // Check result
 if ($database->is_error()) {
-    $post_id_key = $admin->getIDKEY($id);
+    $post_id_key = $admin->getIDKEY($id, 'post');
     if (defined('WB_VERSION') && (version_compare(WB_VERSION, '2.8.3', '>'))) {
         $post_id_key = $id;
     }
     $admin->print_error($database->get_error(), WB_URL.'/modules/news_img/modify_post.php?page_id='.$page_id.'&section_id='.$section_id.'&post_id='.$post_id_key);
 } else {
     if ($imageErrorMessage!='') {
-        $post_id_key = $admin->getIDKEY($id);
+        $post_id_key = $admin->getIDKEY($id, 'post');
         if (defined('WB_VERSION') && (version_compare(WB_VERSION, '2.8.3', '>'))) {
             $post_id_key = $id;
         }
@@ -265,7 +275,7 @@ if ($database->is_error()) {
         if (isset($_POST['savegoback']) && $_POST['savegoback']=='1') {
             $admin->print_success($TEXT['SUCCESS'], ADMIN_URL.'/pages/modify.php?page_id='.$page_id);
         } else {
-	    $post_id_key = $admin->getIDKEY($id);
+	    $post_id_key = $admin->getIDKEY($id, 'post');
             if (defined('WB_VERSION') && (version_compare(WB_VERSION, '2.8.3', '>'))) {
         	$post_id_key = $id;
             }

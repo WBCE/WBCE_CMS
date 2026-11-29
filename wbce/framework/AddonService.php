@@ -174,7 +174,6 @@ class AddonService
         $data     = curl_exec($ch);
         $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $error    = curl_error($ch);
-        curl_close($ch);
 
         if ($data === false || $httpCode !== 200) {
             @unlink($tempZip);
@@ -687,7 +686,20 @@ class AddonService
 
     // ── DB registration ───────────────────────────────────────────────────────
 
-    public function dbRegister(string $path, string $type): array
+    /**
+     * Write the addon's info.php data to {TP}addons (insert or update).
+     *
+     * An addon not yet in {TP}addons counts as newly installed and is blocked
+     * for all non-admin groups (see denyAddonForNonAdminGroups()).
+     *
+     * @param array|null $knownBefore  install/update.php empties {TP}addons
+     *                                 before re-registering everything; it
+     *                                 passes the 'type/directory' keys registered
+     *                                 before, so only addons the update really
+     *                                 adds count as new. Matched against the
+     *                                 directory from info.php, not the folder.
+     */
+    public function dbRegister(string $path, string $type, ?array $knownBefore = null): array
     {
         $info = $this->readInfo($path, $type);
         if ($info === null) {
@@ -747,7 +759,8 @@ class AddonService
         // Admins (group 1) always retain full access.
         // This prevents newly installed modules/templates from being silently
         // accessible to all groups — access must be explicitly granted per group.
-        if (!$exists && in_array($type, ['module', 'template'], true)) {
+        $isNew = !$exists && !isset($knownBefore[$type . '/' . $dir]);
+        if ($isNew && in_array($type, ['module', 'template'], true)) {
             $this->denyAddonForNonAdminGroups($dir, $type, $info['function'] ?? '');
         }
 
@@ -1008,12 +1021,14 @@ class AddonService
      * Extract multiple variable assignments from PHP source in one token pass.
      *
      * Sentinel: null = not found. Booleans returned as real PHP true/false.
+     * The file is read, never executed — public (static) for the update
+     * advisories, which need a module's version from disk.
      *
      * @param  string[] $search  Variable names without $ prefix
      * @param  string   $data    PHP source code
      * @return array<string, string|bool|null>
      */
-    protected function readInfoVars(array $search, string $data): array
+    public static function readInfoVars(array $search, string $data): array
     {
         $result = array_fill_keys($search, null);
         $wanted = array_flip($search);
@@ -1052,14 +1067,17 @@ class AddonService
     }
 
     /**
-     * Add a newly installed addon to the deny list of all non-admin groups.
+     * Block a newly installed addon for all non-admin groups.
      *
-     * Called only on first install (not on upgrade). Mirrors the identifier
-     * logic of PermissionManager::getAllAddonIdentifiers():
-     *   - tools          → directory_tool
-     *   - page modules   → directory
-     *   - page+tool      → both identifiers
-     *   - templates/themes → directory
+     * Called only on first install (not on upgrade). The two kinds of entries
+     * in {TP}groups.module_permissions work in opposite directions (see
+     * PermissionManager::parseAddonPermissionsFromPost()):
+     *   - page modules, templates/themes → deny-list: the directory name is
+     *     added, so the addon is blocked until a group is granted it
+     *   - tools ('<dir>_tool')           → allow-list: present = permitted, so
+     *     a new tool is blocked by NOT adding it. Adding it here used to grant
+     *     every new AdminTool to every group holding 'admintools'.
+     *   - page+tool                      → the page part is blocked as above
      *
      * @param string $dir       Addon directory name
      * @param string $type      'module' | 'template'
@@ -1069,16 +1087,14 @@ class AddonService
     {
         $column = $type . '_permissions';
 
-        // Build identifiers — same logic as PermissionManager::getAllAddonIdentifiers()
+        // Deny-list identifier only — the tool identifier stays absent (see above).
+        // Same split as PermissionManager::getAllAddonIdentifiers().
         $identifiers = [];
-        if (str_contains($function, 'tool')) {
-            $identifiers[] = $dir . '_tool';
-        }
         if (!str_contains($function, 'tool') || str_contains($function, 'page')) {
             $identifiers[] = $dir;
         }
         if (empty($identifiers)) {
-            $identifiers[] = $dir; // fallback for unknown function types
+            return; // a pure tool: blocked by default, nothing to store
         }
 
         // Fetch all non-admin groups (group_id > 1)

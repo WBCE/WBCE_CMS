@@ -37,10 +37,11 @@
 $module_directory   = 'outputfilter_dashboard';
 $module_name        = 'Output Filter Dashboard';
 $module_function    = 'tool';
-$module_version     = '1.7.0';
+$module_version     = '1.7.3';
 $module_platform    = 'WBCE 1.7.x';
 $module_author      = 'Thomas "thorn" Hornik <thorn@nettest.thekk.de>, Christian M. Stefan (https://www.wbEasy.de), Martin Hecht (mrbaseman) <mrbaseman@gmx.de>';
 $module_license     = 'GNU General Public License, Version 3';
 $module_description = 'Admin-Tool to manage OutputFilter';
 $module_icon        = 'fa fa-magic';
+
 $module_level       = 'core';

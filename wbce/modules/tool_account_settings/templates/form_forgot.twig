@@ -1,4 +1,6 @@
 {{ insertCssFile( CURRENT_DIR ~ '/forms.css') }}
+{# MESSAGE_BOX is Alerts markup; its styles, as _alerts.inc.twig loads them in the backend #}
+{{ insertCssFile(WB_URL ~ '/templates/theme_fallbacks/css/cp_alerts.css') }}
 
 <p>{{ L_('MENU:FORGOT') }}</p>
 {{ MESSAGE_BOX }}
@@ -8,7 +10,7 @@
         <div class="formRow">
             <label class="settingName" for="display_name">{{ L_('TEXT:EMAIL') }}</label>
             <div class="settingValue">
-                <input type="text" maxlength="255" name="email" id="email" value="{{ EMAIL }}" />
+                <input type="text" maxlength="255" name="email" id="email" autocomplete="email" value="{{ EMAIL }}" />
             </div>
         </div>
         <div class="formRow">

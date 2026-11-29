@@ -26,7 +26,7 @@ if (is_file(WB_PATH . '/templates/wbce_flat_theme/languages/' . LANGUAGE . '.php
 require_once 'functions/renderPageTree.php';
 
 // do the DB query to grab for all pages first
-$queryPages = $database->query("SELECT * FROM `" . TABLE_PREFIX . "pages` ORDER BY position ASC");
+$queryPages = $database->query("SELECT * FROM `{TP}pages` ORDER BY `position` ASC");
 $numberOfPages = $queryPages->numRows();
 
 $refs = array();
@@ -49,6 +49,7 @@ while ($page = $queryPages->fetchRow()) {
     $thisref['position'] = $page['position'];
     $thisref['page_id'] = $page['page_id'];
     $thisref['link'] = $page['link'];
+    $thisref['language'] = $page['language'];
 
     if ($page['parent'] == 0) {
         $pages[$page['page_id']] = &$thisref;
@@ -57,9 +58,10 @@ while ($page = $queryPages->fetchRow()) {
     }
 }
 
-$querySettings = $database->query('SELECT `value` FROM `' . TABLE_PREFIX . 'settings` WHERE `name` = "page_level_limit"');
-$settings = $querySettings->fetchRow();
-$pageLevelLimit = $settings['value'];
+$pageLevelLimit = $database->fetchValue(
+    "SELECT `value` FROM `{TP}settings` WHERE `name` = ?",
+    ['page_level_limit']
+);
 
 ?>
 <div class="jsadmin"></div>

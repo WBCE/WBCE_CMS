@@ -2,6 +2,55 @@
 
 *Changelog entries from v0.2.53 onward are written in English.*
 
+## v0.4.3 — 2026-11-29
+
+### Changed
+- **Link dialog: the item picker ("Or a specific item on this page") is a wbeSelect** like the page picker above it, with search and the item's id as a badge in front of its title. Its "×" clears the pick and puts the page's own `[pagelink:NN]` back into the URL field (before, emptying the pick left the item token there).
+
+### Fixed
+- **Clicking the item picker after choosing a page opened the page list again** and picked a page under the mouse. The page picker's search field stayed, invisible, on top of the field below it once its list had been open — a bug in `include/wbeSelect/wbeSelect.js` with `fixedDropdown`, fixed there: closing the list releases the field's fixed position, and a delayed positioning call no longer pins it again after the list closed.
+
+## v0.4.2 — 2026-11-27
+
+### Fixed
+- **Link dialog: news posts and other module items could not be linked** (florian, e.g. NWI). The page list delivers `[pagelink:NN]` (`ajax_pages.php`), but the link plugin only recognised `[wblinkNN]`: after picking a page it never asked for that page's items, so the second picker ("Or a specific item on this page") never appeared; an existing page link was not recognised as one either. Both formats are recognised now; an old `[wblinkNN]` link is pre-selected and written back as `[pagelink:NN]`.
+
+### Added
+- **Editing an existing item link** (`[news_img:6]`) pre-selects its page and the entry. `ajax_link_items.php?token=[dir:NN]` asks the module's provider via the new optional `LinkResolver::itemLocation()`; a provider without it answers `null` and the URL field shows the bare token as before.
+
+## v0.4.1 — 2026-11-27
+
+### Security
+- **The read endpoints were open to frontend members.** `ajax_pages.php`, `ajax_link_items.php`, `ajax_droplets.php`, `fee_config.php` and the popups (`codemirror_tinymce.php`, `codesample_tinymce.php`, `elfinder_tinymce.php`) only checked `is_authenticated()`, which a member logged in on the website passes too — the page tree, module items and the droplet list were readable by any visitor with an account. Every endpoint now goes through one gate, `auth.php` (`tinymce_wbce_editor_admin()`): backend login with `pages_modify` or `pages_intro`; refusals as `BackendAjax` status + JSON (401/403).
+- **Version history across pages.** `history_ajax.php` took the field key from the browser, and keys like `key:wysiwyg-section-42` are guessable: any editor could read, add and delete the versions of any section, also on pages they may not edit. The key is now mapped to its page (`tinymce_wbce_history_page_id()`: section key, or `page_id`/`section_id` in the URL part) and the user's right on that page is checked. Keys without a page (AdminTool, configurator) stay as they were.
+- **No form token (CSRF).** Storing/deleting versions, saving link options, pasted images and every saving action of the AdminTool (presets, inline profiles, defaults, import) now require the FTAN. `include.php` and `tool.php` hand it to the scripts as `window.TINYMCE_WBCE_FTAN`; the history and link plugins, the paste handler and the tool's scripts send it. Without the token a page an admin merely visits could rewrite the presets — which decide what HTML the editor lets through.
+
+### Fixed
+- `ajax_droplets.php`: `tableExists()` instead of MySQL-only `SHOW TABLES LIKE` (SQLite).
+
+### Removed
+- `plugins/link/getPageTreeHtml.php` (superseded since 2026-07-04, no longer called, but reachable) and the empty `css/newEmptyPHP.php`. Both came with 1.7.0 and were never in a release.
+
+## v0.4.0 — 2026-10-28
+
+### Changed
+- **TinyMCE 8.5.1 → 8.10.0** (npm `tinymce@8.10.0`, GPLv2+). The core in `tinymce/` is replaced file for file in the same trimmed layout as before (minified files, plugin language packs; no `plugin.js`/`index.js`/unminified CSS, no skin `*.ts` declarations); `tinymce/index.php` and `tinymce/langs/` are ours and unchanged. Upstream changes since 8.5.1 are fixes only — among them a stored XSS in the media plugin (8.9.3, TINYMCE-14932) and the alt-text bug below.
+
+### Fixed
+- **Alt text of an already saved image was not stored** (forum, Rik van Loenhout / Florian, 2026-10-01). An image saved with `alt=""` counts as decorative for the image plugin; without `a11y_advanced_options` the dialog has no checkbox to undo that, so on save the typed text was replaced by `alt=""` again. Fixed upstream in 8.9.0 (TINYMCE-13738), included with the update above.
+- **Link dialog: a CSS class (or rel) typed but not confirmed with Enter/comma was lost** (Florian, e.g. `colorbox`). wbeSelect only turns typed text into a selected `<option>` on Enter/comma; clicking "Insert" right after typing read an empty field. The dialog now calls the new `WbeSelect#commitTyped()` (`include/wbeSelect/wbeSelect.js`) for both fields before reading them.
+- **After a TinyMCE update, browsers could combine the new core with cached plugins of the old one.** TinyMCE loads its own plugins, theme, skins and icons without a version query. `cache_suffix` is now set in `include.php` (mtime of `tinymce.min.js`) and in the preset configurator (TinyMCE version).
+
+## v0.3.5 — 2026-10-24
+
+### Security
+- **Editor endpoints checked only that someone was logged in.** `upload_image.php`, `link_options_save.php` and `history_ajax.php` boot `Admin('Pages', 'pages_modify', false, false)` — with the 4th argument `false` the named right is never checked, so any backend user passed, e.g. one allowed to use a single AdminTool. All three now require `pages_modify` or `pages_intro` (the intro page's own right). Raised in Rik van Loenhout's review (2026-10-08, recommendation 2).
+- **Pasting an image needs `media_upload`**, the same right as uploading in the media library — a pasted image becomes a file there. Without it the editor shows the message and the image is not inserted.
+- **`link_options_save.php` stays open to editors** on purpose: remembering newly typed `class`/`rel` tokens for the whole team is what it is for, and the tokens are sanitized.
+
+### Changed
+- `info.php` jumps from 0.3.3 to 0.3.5 — the 0.3.4 entry below was released without a version bump, so installs never received it as an update.
+
 ## v0.3.4 — 2026-09-13
 
 ### Fixed

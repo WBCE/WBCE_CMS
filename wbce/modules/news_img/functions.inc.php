@@ -96,7 +96,7 @@ function mod_nwi_get_groups(int $section_id) : array
     if ($query->numRows() > 0) {
         // Loop through groups
         while ($group = $query->fetchRow()) {
-            $group['id_key'] = $admin->getIDKEY($group['group_id']);
+            $group['id_key'] = $admin->getIDKEY($group['group_id'], 'group');
             if (defined('WB_VERSION') && (version_compare(WB_VERSION, '2.8.3', '>'))) {
                 $group['id_key'] = $group['group_id'];
             }
@@ -542,6 +542,159 @@ function mod_nwi_img_upload($post_id,$is_preview_image=false)
     return $imageErrorMessage;
 }
 
+// ===== OWNERSHIP =============================================================
+// modules/admin.php guarantees that $section_id belongs to the request's
+// $page_id and that the user may administer that page. These helpers bind the
+// object an endpoint acts on (post, group, tag, target section) to what was
+// checked there, so an id taken from another page is refused.
+
+/**
+ * Stops the request with "insufficient permissions" (header is printed by the
+ * caller already, as everywhere in this module).
+ */
+function mod_nwi_refuse($page_id)
+{
+    global $admin, $MESSAGE;
+    $admin->print_error($MESSAGE['PAGES_INSUFFICIENT_PERMISSIONS'], ADMIN_URL.'/pages/modify.php?page_id='.(int) $page_id);
+    $admin->print_footer();
+    exit();
+}
+
+/**
+ * Post ids that all belong to $section_id, cast to int; null if any of them
+ * does not (the whole action is refused then, not silently trimmed).
+ */
+function mod_nwi_posts_in_section($post_ids, $section_id)
+{
+    global $database;
+    $ids = array();
+    foreach ((array) $post_ids as $id) {
+        $id = (int) $id;
+        if ($id <= 0) {
+            return null;
+        }
+        $owner = $database->fetchValue(
+            "SELECT `section_id` FROM `{TP}mod_news_img_posts` WHERE `post_id` = ?", [$id]
+        );
+        if ($owner === '' || (int) $owner !== (int) $section_id) {
+            return null;
+        }
+        $ids[] = $id;
+    }
+    return $ids;
+}
+
+/**
+ * Section a post, group or gallery image belongs to (0 if it does not exist).
+ * $kind: 'post' | 'group' | 'image'
+ */
+function mod_nwi_owner_section($kind, $id)
+{
+    global $database;
+    $sql = array(
+        'post'  => "SELECT `section_id` FROM `{TP}mod_news_img_posts` WHERE `post_id` = ?",
+        'group' => "SELECT `section_id` FROM `{TP}mod_news_img_groups` WHERE `group_id` = ?",
+        'image' => "SELECT p.`section_id` FROM `{TP}mod_news_img_img` i"
+                 . " JOIN `{TP}mod_news_img_posts` p ON p.`post_id` = i.`post_id` WHERE i.`id` = ?",
+    );
+    if (!isset($sql[$kind])) {
+        return 0;
+    }
+    return (int) $database->fetchValue($sql[$kind], array((int) $id));
+}
+
+function mod_nwi_post_in_section($post_id, $section_id)
+{
+    return mod_nwi_posts_in_section(array($post_id), $section_id) !== null;
+}
+
+function mod_nwi_group_in_section($group_id, $section_id)
+{
+    global $database;
+    $owner = $database->fetchValue(
+        "SELECT `section_id` FROM `{TP}mod_news_img_groups` WHERE `group_id` = ?", [(int) $group_id]
+    );
+    return $owner !== '' && (int) $owner === (int) $section_id;
+}
+
+/**
+ * A tag may be changed from $section_id if it is linked to that section;
+ * a global tag (section 0) only by administrators.
+ */
+function mod_nwi_tag_in_section($tag_id, $section_id)
+{
+    global $database, $admin;
+    $sections = $database->fetchAll(
+        "SELECT `section_id` FROM `{TP}mod_news_img_tags_sections` WHERE `tag_id` = ?", [(int) $tag_id]
+    );
+    $sections = array_map('intval', array_column($sections ?: array(), 'section_id'));
+    if (in_array(0, $sections, true)) {
+        return $admin->isAdmin();
+    }
+    return in_array((int) $section_id, $sections, true);
+}
+
+/**
+ * A news_img section on a page the user may administer (target of copy,
+ * move or a group assignment, which can lie on another page).
+ */
+function mod_nwi_may_manage_section($section_id)
+{
+    global $database, $admin;
+    $section = $database->fetchRow(
+        "SELECT `page_id`, `module` FROM `{TP}sections` WHERE `section_id` = ?", [(int) $section_id]
+    );
+    return $section !== null
+        && $section['module'] === 'news_img'
+        && ($admin->isAdmin() || $admin->get_page_permission((int) $section['page_id'], 'admin'));
+}
+
+/**
+ * May the current user import from this section? Any importable module
+ * (news_img, classic news, topics), but only from a page the user may manage:
+ * the import copies its posts, groups and tags and renumbers its positions.
+ */
+function mod_nwi_may_import_from($section_id)
+{
+    global $database, $admin;
+    $pageId = $database->fetchValue(
+        "SELECT `page_id` FROM `{TP}sections` WHERE `section_id` = ?", [(int) $section_id]
+    );
+    return $pageId !== '' && $pageId !== null
+        && ($admin->isAdmin() || $admin->get_page_permission((int) $pageId, 'admin'));
+}
+
+/**
+ * Reads the serialized target {s: section, g: group, p: page} that the group
+ * select posts (copy/move/assign group, save_post). Returns null when there
+ * is no target ('p' = 0, i.e. "no group" in the current section), false when
+ * the target is invalid or not the user's to manage.
+ */
+function mod_nwi_parse_target($raw)
+{
+    if ($raw === null || $raw === '') {
+        return null;
+    }
+    $values = unserialize(urldecode((string) $raw), ['allowed_classes' => false]);
+    if (!is_array($values) || !isset($values['s'], $values['g'], $values['p'])) {
+        return false;
+    }
+    $target = array('s' => (int) $values['s'], 'g' => (int) $values['g'], 'p' => (int) $values['p']);
+    if ($target['p'] === 0) {
+        return null;
+    }
+    global $database;
+    $page_of_section = $database->fetchValue(
+        "SELECT `page_id` FROM `{TP}sections` WHERE `section_id` = ?", [$target['s']]
+    );
+    if ($page_of_section === '' || (int) $page_of_section !== $target['p']
+        || !mod_nwi_may_manage_section($target['s'])
+        || ($target['g'] !== 0 && !mod_nwi_group_in_section($target['g'], $target['s']))) {
+        return false;
+    }
+    return $target;
+}
+
 // ===== POSTS =================================================================
 
 function mod_nwi_post_activate($value)
@@ -556,6 +709,7 @@ function mod_nwi_post_activate($value)
 
     $errors = 0;
     foreach($posts as $post_id) {
+        $post_id = (int) $post_id; // ids come straight from $_POST['manage_posts']
         // Update row
         $database->query(sprintf(
             "UPDATE `%smod_news_img_posts`"
@@ -607,6 +761,7 @@ function mod_nwi_post_clear($value)
 
     $errors = 0;
     foreach($posts as $post_id) {
+        $post_id = (int) $post_id; // ids come straight from $_POST['manage_posts']
         // Update row
 	if ((strcmp($value,'published_when')==0) or(strcmp($value,'published_until')==0)){
         	$database->query(sprintf(
@@ -667,20 +822,16 @@ function mod_nwi_post_copy($section_id,$page_id,$with_tags=false)
     $old_section_id = $section_id;
     $old_page_id = $page_id;
 
-    $group = $admin->get_post_escaped('group');
-
-    if (!empty($group)) {
-        $gid_value = urldecode($group);
-        $values = unserialize($gid_value);
-        if (!isset($values['s']) or  !isset($values['g']) or  !isset($values['p'])) {
-            header("Location: ".ADMIN_URL."/pages/index.php");
-            exit(0);
-        }
-        if (intval($values['p'])!=0) {
-            $group_id = intval($values['g']);
-            $section_id = intval($values['s']);
-            $page_id = intval($values['p']);
-        }
+    // target section/page may lie on another page: only one the user may
+    // administer, and the group must belong to it
+    $target = mod_nwi_parse_target($admin->get_post('group'));
+    if ($target === false) {
+        return false;
+    }
+    if ($target !== null) {
+        $group_id = $target['g'];
+        $section_id = $target['s'];
+        $page_id = $target['p'];
     }
 
     // store this one for later use
@@ -868,6 +1019,7 @@ function mod_nwi_post_delete($posts)
 
     foreach($posts as $post_id)
     {
+        $post_id = (int) $post_id; // ids come straight from $_POST['manage_posts']
         // Get post details
         $get_details = mod_nwi_post_get($post_id);
 
@@ -878,9 +1030,9 @@ function mod_nwi_post_delete($posts)
         	    unlink(WB_PATH.PAGES_DIRECTORY.$get_details['link'].PAGE_EXTENSION);
             }
 
-            // delete images
-            $mod_nwi_file_base .= "$post_id";
-            rm_full_dir($mod_nwi_file_base);
+            // delete images (per post: appending to the base itself made the
+            // 2nd post of a batch delete the folder of post "<1st><2nd>")
+            rm_full_dir($mod_nwi_file_base.$post_id);
             $database->query(sprintf(
                 "DELETE FROM `%smod_news_img_img` WHERE `post_id` = ".$post_id,
                 TABLE_PREFIX
@@ -981,20 +1133,16 @@ function mod_nwi_post_move($section_id,$page_id,$with_tags=false)
     $old_section_id = $section_id;
     $old_page_id = $page_id;
 
-    $group = $admin->get_post_escaped('group');
-
-    if (!empty($group)) {
-        $gid_value = urldecode($group);
-        $values = unserialize($gid_value);
-        if (!isset($values['s']) or  !isset($values['g']) or  !isset($values['p'])) {
-            header("Location: ".ADMIN_URL."/pages/index.php");
-            exit(0);
-        }
-        if (intval($values['p'])!=0) {
-            $group_id = intval($values['g']);
-            $section_id = intval($values['s']);
-            $page_id = intval($values['p']);
-        }
+    // target section/page may lie on another page: only one the user may
+    // administer, and the group must belong to it
+    $target = mod_nwi_parse_target($admin->get_post('group'));
+    if ($target === false) {
+        return false;
+    }
+    if ($target !== null) {
+        $group_id = $target['g'];
+        $section_id = $target['s'];
+        $page_id = $target['p'];
     }
 
     //store this one for later use
@@ -1464,7 +1612,7 @@ function mod_nwi_post_process($post,$section_id,$users)
     }
 
     // secure form
-    $post['id_key'] = $admin->getIDKEY($post['post_id']);
+    $post['id_key'] = $admin->getIDKEY($post['post_id'], 'post');
     if (defined('WB_VERSION') && (version_compare(WB_VERSION, '2.8.3', '>'))) {
         $post['id_key'] = $post['post_id'];
     }
@@ -1595,54 +1743,55 @@ function mod_nwi_post_process($post,$section_id,$users)
 
 
 /**
+ * Gallery images of a post: the rows, or with $render each rendered through
+ * the section's image_loop.
  *
- * @access
- * @return
+ * Settings are only read when rendering, and for the post's own section.
+ * They used to be read every time from a global $section_id, which only a
+ * post's access file sets — on the list page view.php runs inside
+ * get_section_content(), the lookup missed and every post logged "Trying
+ * to access array offset on null".
+ *
+ * @param int  $post_id
+ * @param bool $render
+ * @return array
  **/
 function mod_nwi_img_get_by_post(int $post_id, bool $render)
 {
-    global $database, $section_id;
+    global $database;
 
-    $settings = mod_nwi_settings_get($section_id);
+    $rows = $database->fetchAll(
+        "SELECT * FROM `{TP}mod_news_img_img` WHERE `post_id` = ? ORDER BY `position`, `id` ASC",
+        [$post_id]
+    );
+    if (!$render || empty($rows)) {
+        return $rows;
+    }
 
-    $query_img = $database->query(sprintf(
-        "SELECT * FROM `%smod_news_img_img` " .
-        "WHERE `post_id`=%d " .
-        "ORDER BY `position`,`id` ASC",
-        TABLE_PREFIX,intval($post_id)
-    ));
-	
-	$thumbsizeraw = explode('x',(string)$settings['imgthumbsize']);
+    $sectionId = (int) $database->fetchValue(
+        "SELECT `section_id` FROM `{TP}mod_news_img_posts` WHERE `post_id` = ?",
+        [$post_id]
+    );
+    $settings     = mod_nwi_settings_get($sectionId);
+    $thumbsizeraw = explode('x', (string) $settings['imgthumbsize']) + ['', ''];
+    $baseUrl      = WB_URL . MEDIA_DIRECTORY . '/.news_img/' . $post_id . '/';
 
     $images = array();
-    if (!empty($query_img) && $query_img->numRows() > 0) {
-        while ($row = $query_img->fetchRow()) {
-            if($render===true) {
-                $images[] = str_replace(
-                    array(
-                        '[IMAGE]',
-                        '[DESCRIPTION]',
-						'[THUMB]',
-						'[THUMBWIDTH]',
-						'[THUMBHEIGHT]',
-						'[WB_URL]'
-                    ),
-                    array(
-                        WB_URL.MEDIA_DIRECTORY.'/.news_img/'.POST_ID.'/'.$row['picname'],
-                        $row['picdesc'],
-						WB_URL.MEDIA_DIRECTORY.'/.news_img/'.POST_ID.'/thumb/'.$row['picname'],
-						$thumbsizeraw[0],
-						$thumbsizeraw[1],
-						WB_URL
-                    ),
-                    $settings['image_loop']
-                );
-            } else {
-                $images[] = $row;
-            }
-        }
+    foreach ($rows as $row) {
+        $images[] = str_replace(
+            array('[IMAGE]', '[DESCRIPTION]', '[THUMB]', '[THUMBWIDTH]', '[THUMBHEIGHT]', '[WB_URL]'),
+            array(
+                $baseUrl . $row['picname'],
+                $row['picdesc'],
+                $baseUrl . 'thumb/' . $row['picname'],
+                $thumbsizeraw[0],
+                $thumbsizeraw[1],
+                WB_URL
+            ),
+            (string) $settings['image_loop']
+        );
     }
-    
+
     return $images;
 }
 
@@ -1685,13 +1834,13 @@ function mod_nwi_sections()
     );
 
     // A section with no settings row yet (add.php's INSERT never ran, or the
-    // row was lost some other way) used to make this return false, which
+    // row was lost some other way) used to make this return nothing, which
     // callers then indexed into directly (mod_nwi_get_order(), mod_nwi_get_sizes(),
-    // mod_nwi_posts_getall()) — "Trying to access array offset on false" and,
+    // mod_nwi_posts_getall()) — "Trying to access array offset on null" and,
     // for the *size fields, a null passed into substr_count(). Same defaults
     // add.php seeds for a freshly added section, so behavior matches what a
-    // normal install would have produced.
-    if ($row === false) {
+    // normal install would have produced. fetchRow() returns null on a miss.
+    if ($row === null) {
         return [
             'section_id'      => $section_id,
             'view_order'      => 0,
@@ -2341,6 +2490,28 @@ function mod_nwi_get_news_items($options=array())
 		}
 	}
 
+    // ---------- page visibility ----------------------------------------------
+    // only news of pages the visitor may see (private/registered pages and
+    // their viewing groups); the droplet can be called with any group_id
+    $sql_visible = '1';
+    if (isset($wb) && $wb instanceof frontend) {
+        $visible_ids = array();
+        $news_sections = $database->fetchAll(
+            "SELECT s.`section_id`, p.`visibility`, p.`viewing_groups`, p.`viewing_users`
+               FROM `{TP}sections` s
+               JOIN `{TP}pages` p ON p.`page_id` = s.`page_id`
+              WHERE s.`module` = 'news_img'"
+        );
+        foreach ($news_sections as $sec) {
+            if ($wb->page_is_visible($sec)) {
+                $visible_ids[] = (int) $sec['section_id'];
+            }
+        }
+        $sql_visible = count($visible_ids)
+            ? 't1.`section_id` IN (' . implode(',', $visible_ids) . ')'
+            : '0';
+    }
+
     // ---------- tag filter ---------------------------------------------------
     $filter_posts = array();
     $sql_filter_posts = null;
@@ -2398,6 +2569,7 @@ function mod_nwi_get_news_items($options=array())
 		WHERE t1.`active`='1'
 		AND $sql_group_id
 		AND $sql_lang_filter
+		AND $sql_visible
 		AND (t1.`published_when` = '0' or t1.`published_when` <= '$server_time')
 		AND (t1.`published_until` = '0' OR t1.`published_until` >= '$server_time')
 		AND $sql_not_older_than

@@ -20,6 +20,7 @@ if (isset($_POST['save_settings'])) {
     $sRedirect = ADMIN_URL . '/access';
 
     if (!$admin->checkFTAN()) {
+        BackendAjax::denyIfAjax(BackendAjax::TOKEN_EXPIRED);
         if (Alerts::isHtmx()) {
             $alerts->error(L_('MESSAGE:GENERIC_SECURITY_ACCESS'));
             echo $alerts->renderFragment();
@@ -29,10 +30,22 @@ if (isset($_POST['save_settings'])) {
         $alerts->redirect($sRedirect);
     }
 
+    // the dropdown leaves out the administrators group; the request must not add it
+    // (and a non-admin must not choose a group with more rights than his own)
+    $signupGroup = (string) ($admin->get_post('frontend_signup') ?? 'false');
+    if (!$groups->isValidSignupGroup($signupGroup, $admin)) {
+        $alerts->error(L_('MESSAGE:GENERIC_SECURITY_ACCESS'));
+        if (Alerts::isHtmx()) {
+            echo $alerts->renderFragment();
+            exit;
+        }
+        $alerts->redirect($sRedirect);
+    }
+
     // Switches: unchecked = not in POST = 'false'
     Settings::Set('home_folders',   $admin->get_post('home_folders')   ? 'true' : 'false');
     Settings::Set('frontend_login', $admin->get_post('frontend_login') ? 'true' : 'false');
-    Settings::Set('frontend_signup', $admin->get_post('frontend_signup') ?? 'false');
+    Settings::Set('frontend_signup', $signupGroup);
 
     $bShowSettings = true;
 

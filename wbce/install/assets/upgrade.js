@@ -19,35 +19,46 @@
   var ITEM_DELAY   = 38; // ms between log items
 
   // ── DOM refs ─────────────────────────────────────────────────────────────────
-  var confirmCheck = document.getElementById('confirm-check');
   var btnUpdate    = document.getElementById('btn-update');
   var updateForm   = document.getElementById('update-form');
   var progressCard = document.getElementById('progress-card');
-  var mainCard     = document.querySelector('.card');
+  // the backup card, and the module notes above it (update.php, moduleGate())
+  var mainCards    = Array.prototype.slice.call(document.querySelectorAll('.card:not(#progress-card)'));
   var logEl        = document.getElementById('update-log');
   var barFill      = document.getElementById('progress-fill');
   var barLabel     = document.getElementById('progress-label');
   var phaseLabel   = document.getElementById('phase-label');
   var actionsEl    = document.getElementById('update-actions');
+  var noticesEl    = document.getElementById('update-notices');
 
   if (!logEl || !updateForm) return;
 
-  // ── Enable button only when checkbox is ticked ────────────────────────────
-  if (confirmCheck) {
-    confirmCheck.addEventListener('change', function () {
-      btnUpdate.disabled = !this.checked;
-    });
+  // ── Enable button only when every required box is ticked ──────────────────
+  // (the backup box, and the module confirmation — which sits in its own
+  // card, tied to the form by form="update-form")
+  var requiredChecks = Array.prototype.filter.call(updateForm.elements, function (el) {
+    return el.type === 'checkbox' && el.required;
+  });
+  function allChecked() {
+    return requiredChecks.every(function (el) { return el.checked; });
   }
+  requiredChecks.forEach(function (el) {
+    el.addEventListener('change', function () {
+      btnUpdate.disabled = !allChecked();
+    });
+  });
 
   // ── Intercept submit ──────────────────────────────────────────────────────
   updateForm.addEventListener('submit', function (e) {
     e.preventDefault();
-    if (confirmCheck && !confirmCheck.checked) return;
+    if (!allChecked()) return;
 
-    mainCard.style.transition = 'opacity .3s';
-    mainCard.style.opacity    = '0';
+    mainCards.forEach(function (card) {
+      card.style.transition = 'opacity .3s';
+      card.style.opacity    = '0';
+    });
     setTimeout(function () {
-      mainCard.style.display    = 'none';
+      mainCards.forEach(function (card) { card.style.display = 'none'; });
       progressCard.style.display = 'block';
       progressCard.style.opacity = '0';
       requestAnimationFrame(function () {
@@ -206,6 +217,14 @@
     var inner = document.createElement('div');
     inner.innerHTML = item;
     var el = inner.firstElementChild;
+
+    // advisories (update_functions.php) stand between the log and the buttons
+    if (el && noticesEl && el.classList.contains('update-notice')) {
+      noticesEl.appendChild(el);
+      noticesEl.style.display = 'block';
+      setTimeout(drainQueue, ITEM_DELAY);
+      return;
+    }
 
     if (el) {
       el.style.cssText = 'opacity:0;transform:translateY(4px);transition:opacity .18s ease,transform .18s ease';

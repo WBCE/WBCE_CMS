@@ -18,16 +18,15 @@ if (!defined('WB_PATH')) {
     require_once $configPath;
 }
 
-require_once WB_PATH . '/framework/class.admin.php';
-$admin = new Admin('Pages', 'pages_modify', false, false);
+// Backend editor with page rights plus the form token (auth.php).
+// Deliberately open to every editor with that right, not only to admins:
+// remembering newly typed class/rel tokens for the whole team is the purpose of
+// this endpoint, and the tokens are sanitized (tinymce_wbce_link_tokens()).
+require_once __DIR__ . '/auth.php';
+$admin = tinymce_wbce_editor_admin(true);
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
-
-if (!$admin->is_authenticated()) {
-    http_response_code(403);
-    exit(json_encode(['error' => 'auth']));
-}
 
 require_once __DIR__ . '/presets.php';
 

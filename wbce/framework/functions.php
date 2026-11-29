@@ -17,6 +17,9 @@ defined('WB_PATH') or die('No direct access allowed');
 // stand alone `wbce_installer`
 require_once __DIR__ . '/functions.load_addons.php';
 
+// advisories about installed addons (end of install/update.php, start page)
+require_once ADMIN_PATH . '/interface/update_functions.php';
+
 // Define that this file has been loaded
 define('FUNCTIONS_FILE_LOADED', true);
 
@@ -412,6 +415,72 @@ function get_subs(int $iParentID, array $aSubs = []): array
     return $aSubs;
 }
 
+/**
+ * All sections of a page, keyed by section_id, in page order.
+ *
+ * A global function in WBCE 1.6 (class.wb.php), kept because modules and
+ * templates call it without an object. Wbce::get_page_sections() builds on
+ * it and adds the translated 'module_name'.
+ *
+ * @param  int|null $iPageID               null = the current page (PAGE_ID / $page_id)
+ * @param  bool     $bExcludeNonPublicised skip sections outside their publication window
+ * @return array<int, array<string, mixed>> rows of {TP}sections; [] for no/unknown page
+ */
+function get_page_sections(?int $iPageID = null, bool $bExcludeNonPublicised = false): array
+{
+    global $database;
+
+    if ($iPageID === null) {
+        $iPageID = (int) (defined('PAGE_ID') ? PAGE_ID : ($GLOBALS['page_id'] ?? 0));
+    }
+    if ($iPageID <= 0) {
+        return [];
+    }
+
+    $aRows = $database->fetchAll(
+        'SELECT * FROM `{TP}sections` WHERE `page_id` = ? ORDER BY `position`',
+        [$iPageID]
+    );
+
+    $iNow      = time();
+    $aSections = [];
+    foreach ($aRows as $rec) {
+        if ($bExcludeNonPublicised) {
+            $iStart = (int) $rec['publ_start'];
+            $iEnd   = (int) $rec['publ_end'];
+            if (($iStart !== 0 && $iNow < $iStart) || ($iEnd !== 0 && $iNow > $iEnd)) {
+                continue;
+            }
+        }
+        $aSections[(int) $rec['section_id']] = $rec;
+    }
+    return $aSections;
+}
+
+/**
+ * Does a page have at least one section of the given module?
+ *
+ * A global function in WBCE 1.6 (class.wb.php), kept for modules and
+ * templates that load assets only where their module is used.
+ *
+ * @param  string   $sModuleDir module directory name, e.g. 'news_img'
+ * @param  int|null $iPageID    null = the current page
+ * @return bool
+ */
+function is_module_on_page(string $sModuleDir = '', ?int $iPageID = null): bool
+{
+    $sModuleDir = strtolower($sModuleDir);
+    if ($sModuleDir === '') {
+        return false;
+    }
+    foreach (get_page_sections($iPageID) as $aSection) {
+        if ($aSection['module'] === $sModuleDir) {
+            return true;
+        }
+    }
+    return false;
+}
+
 
 
 /**
@@ -614,6 +683,259 @@ if (!function_exists('page_link')) {
         }
         return '';
     }
+}
+
+/**
+ * Make sure var/ carries the files that close it for direct web access.
+ *
+ * var/ holds the SQLite database (var/database/), logs, backups and caches.
+ * Shipped with the core, recreated here when missing (FTP clients often skip
+ * dotfiles); installer and updater call this. An existing file is replaced
+ * only when it is word for word an earlier shipped version (see
+ * varOutdatedFileHashes()); anything else may carry local adjustments and
+ * is left alone.
+ *   - .htaccess          Apache (and LiteSpeed)
+ *   - web.config         IIS
+ *   - access_check.txt   probe for varDirectoryExposure(): if it can be
+ *                        fetched over HTTP, var/ is not protected
+ * nginx reads neither file — there the server config must deny var/; the
+ * start page tells administrators when that is needed (varExposureHint()).
+ *
+ * @param  string|null $sDir  the directory to protect; default WB_PATH/var
+ * @return bool true if var/.htaccess is in place afterwards
+ */
+function protectVarDirectory(?string $sDir = null): bool
+{
+    $sDir ??= WB_PATH . '/var';
+    if (!is_dir($sDir)) {
+        return false;
+    }
+    $aFiles = [
+        '.htaccess'        => varHtaccessContent(),
+        'web.config'       => varWebConfigContent(),
+        'access_check.txt' => varAccessCheckContent(),
+    ];
+    $aOutdated = varOutdatedFileHashes();
+    foreach ($aFiles as $sName => $sContent) {
+        $sFile = $sDir . '/' . $sName;
+        if (is_file($sFile)) {
+            $sHash = sha1(str_replace("\r\n", "\n", (string) @file_get_contents($sFile)));
+            if (!in_array($sHash, $aOutdated[$sName] ?? [], true)) {
+                continue;
+            }
+        }
+        @file_put_contents($sFile, $sContent);
+    }
+    return is_file($sDir . '/.htaccess');
+}
+
+/**
+ * sha1 (of the content with LF line endings) of every earlier shipped version
+ * of the files protectVarDirectory() maintains. A file matching one of them
+ * was never edited locally and is brought up to date.
+ *
+ * @return array<string, string[]> file name => hashes
+ */
+function varOutdatedFileHashes(): array
+{
+    return [
+        // 1.7.0 builds until 2026-11: allowed elFinder's thumbnails in var/modules/elfinder/.tmb/
+        '.htaccess'  => ['3f0ec09ce55c48274265cf21fcc509d6c30683c2'],
+        'web.config' => ['21fc9008bdf3c68177c7fac2e1cfdcb844919030'],
+    ];
+}
+
+/**
+ * Content of var/.htaccess — see protectVarDirectory(). The shipped file must
+ * stay identical (tests/Framework/CoreSecurityTest.php checks that).
+ *
+ * @return string
+ */
+function varHtaccessContent(): string
+{
+    return <<<'HTACCESS'
+    # WBCE CMS — var/ holds runtime data: the SQLite database, logs, backups,
+    # caches and addon staging. None of it is meant to be fetched over HTTP.
+    # No exceptions: files the browser loads belong in media/, temp/ or the
+    # module folder. Kept in sync with varHtaccessContent() in
+    # framework/functions.php.
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order deny,allow
+        Deny from all
+    </IfModule>
+
+    HTACCESS;
+}
+
+/**
+ * Content of var/web.config (IIS) — see protectVarDirectory(). Denies every
+ * request below var/, without exceptions. Needs IIS URL
+ * Authorization; without it IIS answers var/ requests with an error, which
+ * still keeps the files closed. The shipped file must stay identical
+ * (tests/Framework/CoreSecurityTest.php checks that).
+ *
+ * @return string
+ */
+function varWebConfigContent(): string
+{
+    return <<<'WEBCONFIG'
+    <?xml version="1.0" encoding="UTF-8"?>
+    <!-- WBCE CMS: var/ holds runtime data (logs, backups, caches) that is not
+         meant to be fetched over HTTP. Kept in sync with
+         varWebConfigContent() in framework/functions.php. -->
+    <configuration>
+      <system.webServer>
+        <security>
+          <authorization>
+            <remove users="*" roles="" verbs="" />
+            <add accessType="Deny" users="*" />
+          </authorization>
+        </security>
+      </system.webServer>
+    </configuration>
+
+    WEBCONFIG;
+}
+
+/**
+ * Content of var/access_check.txt — the probe varDirectoryExposure() fetches.
+ *
+ * @return string
+ */
+function varAccessCheckContent(): string
+{
+    return "WBCE var/ access check. If this text can be read in a browser, "
+         . "the var/ directory is not protected.\n";
+}
+
+/**
+ * Reads the answer to a request for var/access_check.txt:
+ * true = var/ is reachable over HTTP, false = closed, null = unknown.
+ *
+ * @param  int    $iStatus  HTTP status (0 = request failed)
+ * @param  string $sBody
+ * @return bool|null
+ */
+function varExposureFromResponse(int $iStatus, string $sBody): ?bool
+{
+    if ($iStatus === 200) {
+        // a 200 with another body is e.g. a CMS error page: not our file
+        return trim($sBody) === trim(varAccessCheckContent()) ? true : null;
+    }
+    if (in_array($iStatus, [401, 403, 404], true)) {
+        return false;
+    }
+    return null;
+}
+
+/**
+ * Is var/ reachable over HTTP? Fetches var/access_check.txt from WB_URL.
+ * "Protected" and "unknown" are cached for a day (setting var_exposure_check);
+ * "exposed" is re-checked on every call, so the warning disappears as soon as
+ * the server is fixed.
+ *
+ * @param  bool $bForce  ignore the cached answer
+ * @return bool|null     true = exposed, false = protected, null = unknown
+ *                       (e.g. the server cannot reach itself — no warning then)
+ */
+function varDirectoryExposure(bool $bForce = false): ?bool
+{
+    $sCached = (string) Settings::get('var_exposure_check', '');
+    if (!$bForce && preg_match('/^(\d+)\|([0u])$/', $sCached, $m) && time() - (int) $m[1] < 86400) {
+        return $m[2] === 'u' ? null : false;
+    }
+    if (!is_file(WB_PATH . '/var/access_check.txt')) {
+        @file_put_contents(WB_PATH . '/var/access_check.txt', varAccessCheckContent());
+    }
+
+    $sUrl    = rtrim(WB_URL, '/') . '/var/access_check.txt';
+    $iStatus = 0;
+    $sBody   = '';
+    if (function_exists('curl_init')) {
+        $ch = curl_init($sUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_TIMEOUT        => 3,
+            CURLOPT_CONNECTTIMEOUT => 2,
+            // the site fetches its own file; a self-signed certificate must
+            // not turn the check into "unknown"
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0,
+        ]);
+        $sBody   = (string) curl_exec($ch);
+        $iStatus = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    } else {
+        $ctx = stream_context_create([
+            'http' => ['timeout' => 3, 'ignore_errors' => true, 'follow_location' => 0],
+            'ssl'  => ['verify_peer' => false, 'verify_peer_name' => false],
+        ]);
+        // headers from the stream itself: the magic $http_response_header
+        // variable is deprecated in PHP 8.5
+        $aHeaders = [];
+        $rStream  = @fopen($sUrl, 'r', false, $ctx);
+        if ($rStream !== false) {
+            $sBody    = (string) stream_get_contents($rStream);
+            $aHeaders = stream_get_meta_data($rStream)['wrapper_data'] ?? [];
+            fclose($rStream);
+        }
+        if (isset($aHeaders[0]) && preg_match('#\s(\d{3})\s#', $aHeaders[0] . ' ', $m)) {
+            $iStatus = (int) $m[1];
+        }
+    }
+
+    $bResult = varExposureFromResponse($iStatus, $sBody);
+    Settings::set('var_exposure_check', time() . '|' . ($bResult === null ? 'u' : ($bResult ? '1' : '0')));
+    return $bResult;
+}
+
+/**
+ * Start-page warning for an exposed var/ (see varDirectoryExposure()): what
+ * is wrong, and how to close it on the web server at hand. The server type
+ * only decides which instructions come first; all of them are listed.
+ *
+ * @return string HTML
+ */
+function varExposureHint(): string
+{
+    global $MESSAGE;
+    $e = fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+
+    $sUrlPath = rtrim((string) parse_url(WB_URL, PHP_URL_PATH), '/') . '/var/';
+    $sFsPath  = rtrim(str_replace('\\', '/', WB_PATH), '/') . '/var';
+
+    $aSnippets = [
+        'nginx'  => "location ^~ {$sUrlPath} {\n    deny all;\n}",
+        'apache' => "# server/vHost config (or AllowOverride AuthConfig for the web root)\n"
+                  . "<Directory \"{$sFsPath}\">\n    Require all denied\n</Directory>",
+        'iis'    => "var/web.config ships with WBCE and needs the IIS feature\n"
+                  . "\"URL Authorization\" (Server Manager > Web Server > Security).",
+    ];
+    $aLabels   = ['nginx' => 'nginx', 'apache' => 'Apache', 'iis' => 'IIS'];
+    $sSoftware = strtolower((string) ($_SERVER['SERVER_SOFTWARE'] ?? ''));
+    $sFirst    = str_contains($sSoftware, 'iis') ? 'iis'
+               : (str_contains($sSoftware, 'apache') ? 'apache' : 'nginx');
+    $aOrder    = array_merge([$sFirst], array_values(array_diff(array_keys($aSnippets), [$sFirst])));
+
+    $sHtml  = '<strong>' . $e($MESSAGE['START_VAR_EXPOSED'] ?? 'The directory var/ can be read over the web.') . '</strong><br>';
+    $sHtml .= is_file(WB_PATH . '/var/.htaccess')
+        ? $e($MESSAGE['START_VAR_EXPOSED_IGNORED'] ?? 'var/.htaccess is present, but the web server ignores it.')
+        : $e($MESSAGE['START_VAR_EXPOSED_MISSING'] ?? 'var/.htaccess is missing and could not be created.');
+    $sHtml .= ' ' . $e($MESSAGE['START_VAR_EXPOSED_HOWTO'] ?? 'Close var/ in the web server configuration:');
+
+    foreach ($aOrder as $i => $sKind) {
+        $sBlock = '<pre style="text-align:left;white-space:pre-wrap;margin:.4em 0">' . $e($aSnippets[$sKind]) . '</pre>';
+        $sHtml .= $i === 0
+            ? '<div style="margin-top:.5em;text-align:left"><b>' . $aLabels[$sKind] . '</b>' . $sBlock . '</div>'
+            : '<details style="margin-top:.3em;text-align:left"><summary>' . $aLabels[$sKind] . '</summary>' . $sBlock . '</details>';
+    }
+    $sHtml .= '<div style="margin-top:.4em">'
+            . $e($MESSAGE['START_VAR_EXPOSED_HOSTER'] ?? 'No access to the server configuration? Send these lines to your hosting provider.')
+            . '</div>';
+    return $sHtml;
 }
 
 /**
@@ -834,9 +1156,7 @@ if (!function_exists('mime_content_type')) {
             return $aMimeTypes[$ext];
         } elseif (function_exists('finfo_open')) {
             $finfo = finfo_open(FILEINFO_MIME);
-            $mimetype = finfo_file($finfo, $sFilename);
-            finfo_close($finfo);
-            return $mimetype;
+            return finfo_file($finfo, $sFilename);
         } else {
             return 'application/octet-stream';
         }
@@ -874,9 +1194,6 @@ function make_thumb($source, $destination, $size)
         $dst_img = ImageCreateTrueColor($thumb_w, $thumb_h);
         imagecopyresampled($dst_img, $source, 0, 0, 0, 0, $thumb_w, $thumb_h, $original_x, $original_y);
         imagejpeg($dst_img, $destination);
-        // Clear memory
-        imagedestroy($dst_img);
-        imagedestroy($source);
         // Return true
         return true;
     } else {
@@ -976,19 +1293,19 @@ function delete_page($page_id)
             }
         }
     }
-    // delete page from pages and sections tables
-    $database->deleteRow('{TP}pages', 'page_id', $page_id);
-    if ($database->hasError()) {
-        $admin->print_error($database->getError());
+    // Page row, its section rows and the renumbered sibling positions go
+    // together or not at all. The modules' delete.php files above stay
+    // outside: they may open a transaction of their own (miniform does),
+    // and PDO cannot nest them.
+    try {
+        $database->transaction(function (Database $db) use ($page_id, $parent) {
+            $db->deleteRow('{TP}pages', 'page_id', $page_id);
+            $db->deleteRow('{TP}sections', 'page_id', $page_id);
+            (new Order(TABLE_PREFIX . 'pages', 'position', 'page_id', 'parent'))->clean($parent);
+        });
+    } catch (Throwable $e) {
+        $admin->print_error($e->getMessage());
     }
-    $database->deleteRow('{TP}sections', 'page_id', $page_id);
-    if ($database->hasError()) {
-        $admin->print_error($database->getError());
-    }
-    // Include the ordering class or clean-up ordering
-    include_once WB_PATH . '/framework/class.order.php';
-    $order = new order(TABLE_PREFIX . 'pages', 'position', 'page_id', 'parent');
-    $order->clean($parent);
     // Unlink the page access file and directory
     $directory = WB_PATH . PAGES_DIRECTORY . $link;
     $filename = $directory . PAGE_EXTENSION;
@@ -1326,7 +1643,9 @@ function removePath(string $path, bool $empty = false): string
     }
 
     if (is_file($path)) {
-        return unlink($path) ? 'RM_FILE_OK' : 'RM_PATH_COULD_NOT_REMOVE';
+        // @: a failure is reported through the signal; a PHP warning on top
+        // would only end up as noise in the upgrade/uninstall output
+        return @unlink($path) ? 'RM_FILE_OK' : 'RM_PATH_COULD_NOT_REMOVE';
     }
 
     if (!is_dir($path)) {
@@ -1356,7 +1675,7 @@ function removePath(string $path, bool $empty = false): string
                 return $result;
             }
         } else {
-            if (!unlink($fullItemPath)) {
+            if (!@unlink($fullItemPath)) {
                 closedir($handle);
                 return 'RM_DIR_COULD_NOT_REMOVE';
             }
@@ -1366,7 +1685,7 @@ function removePath(string $path, bool $empty = false): string
     closedir($handle);
 
     if (!$empty) {
-        if (!rmdir($path)) {
+        if (!@rmdir($path)) {
             return 'RM_DIR_COULD_NOT_REMOVE';
         }
     }

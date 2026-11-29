@@ -18,7 +18,7 @@ $alerts = new Alerts(useSession: false);
 //  Settings defaults
 // =========================================================================
 $defaults = [
-    'columns'         => 1,
+    'columns'         => 2,
     'show_search'     => true,
     'most_used_first' => false,
 ];
@@ -34,6 +34,7 @@ $cfg = array_merge($defaults, $cfg);
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_admintools_settings'])) {
 
     if (!$admin->checkFTAN()) {
+        BackendAjax::denyIfAjax(BackendAjax::TOKEN_EXPIRED);
         if (Alerts::isHtmx()) {
             $alerts->error($MESSAGE['GENERIC_SECURITY_ACCESS']);
             echo $alerts->renderFragment();
@@ -44,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['save_admintools_setti
     }
 
     $cfg = [
-        'columns'         => (int) ($admin->get_post('columns') ?? 1) === 2 ? 2 : 1,
+        'columns'         => (int) ($admin->get_post('columns') ?? 2) === 1 ? 1 : 2,
         'show_search'     => ($admin->get_post('show_search') !== null),
         'most_used_first' => ($admin->get_post('most_used_first') !== null),
     ];
@@ -79,10 +80,8 @@ foreach ($resTools as $arr) {
     $toolDir = $arr['directory'];
 
     // Permission check
-    if (!$admin->isAdmin()) {
-        if (!in_array($toolDir . '_tool', $admin->get_session('MODULE_PERMISSIONS'))) {
-            continue;
-        }
+    if (!$admin->hasToolPermission($toolDir)) {
+        continue;
     }
 
     $iconData = $admin->get_module_icon($toolDir, $tool_default_icon);

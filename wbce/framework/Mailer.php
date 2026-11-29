@@ -58,18 +58,23 @@ class Mailer extends PHPMailer
                 $oMailer->set('SMTPAuth', true); // enable SMTP authentication
                 $oMailer->set('Username', $aCfg['smtp_username']); // set SMTP username
                 $oMailer->set('Password', $aCfg['smtp_password']); // set SMTP password
-
-                $oMailer->SMTPOptions = array(
-                    'ssl' => array(
-                        'verify_peer' => false,
-                        'verify_peer_name' => false,
-                        'allow_self_signed' => true
-                    )
-                );
+            }
+            // The server certificate is verified (PHPMailer default). Only a
+            // config_mail.php with 'smtp_verify_peer' => false switches that
+            // off — for a relay with a self-signed certificate, at the price
+            // of an encrypted but unauthenticated connection.
+            $bVerify = filter_var($aCfg['smtp_verify_peer'] ?? true, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+            if ($bVerify === false) {
+                $oMailer->SMTPOptions = [
+                    'ssl' => [
+                        'verify_peer'       => false,
+                        'verify_peer_name'  => false,
+                        'allow_self_signed' => true,
+                    ],
+                ];
             }
         } else {
             // use SendMail transport
-            print_r($this->_getMailerCfg());
             $oMailer->isSendmail();
         }
 
@@ -116,7 +121,8 @@ class Mailer extends PHPMailer
             'smtp_port' => 25, // required
             'smtp_auth' => false,
             'smtp_username' => '',
-            'smtp_password' => ''
+            'smtp_password' => '',
+            'smtp_verify_peer' => true, // config_mail.php only: false accepts self-signed certificates
         );
 
         // ***********************************************************
@@ -129,8 +135,8 @@ class Mailer extends PHPMailer
             $aCfgOverride = include $sConfigFile;
         }
         if (is_array($aCfgOverride) && !empty($aCfgOverride)) {
-            #$aCfg = array();
-            $aCfg = $aCfgOverride;
+            // keys missing from the file keep their defaults
+            $aCfg = array_merge($aCfg, $aCfgOverride);
         } else {
             // *******************************************************
             //  Get mailer settings from Database.
@@ -210,7 +216,7 @@ class Mailer extends PHPMailer
         $ini_sendmail_path = ini_get('sendmail_path');
         if (!preg_match('/sendmail$/i', $ini_sendmail_path)) {
             if ($this->exceptions) {
-                throw new phpmailerException('no sendmail available');
+                throw new Exception('no sendmail available');
             }
         } else {
             $this->Sendmail = $ini_sendmail_path;

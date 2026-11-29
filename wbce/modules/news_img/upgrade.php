@@ -283,24 +283,6 @@ require(WB_PATH."/index.php");
         , TABLE_PREFIX
     ));
 
-    // 
-    // 2019-10-14 Bianka Martinovic
-    //            move post images
-    $q = $database->query(sprintf(
-        'SELECT `post_id`,`image` FROM `%smod_news_img_posts`',
-        TABLE_PREFIX
-    ));
-    if (!empty($q) && $q->numRows() > 0) {
-        while($row = $q->fetchRow()) {
-            if(!empty($row['image'])) {
-                $file = WB_PATH.MEDIA_DIRECTORY.'/.news_img/'.$row['post_id'].'/'.$row['image'];
-                if(file_exists($file)) {
-                    rename($file,WB_PATH.MEDIA_DIRECTORY.'/.news_img/'.$row['image']);
-                }
-            }
-        }
-    }
-
     // find second block setting in config.php and delete that file then
     if(file_exists(__DIR__.'/config.php')) {
         // 'grep' define('NWI_USE_SECOND_BLOCK',true);
@@ -314,19 +296,44 @@ require(WB_PATH."/index.php");
         @unlink(__DIR__.'/config.php');
     }
 
+    // Leftovers of the WebsiteBaker <= 2.6 search, written by installers up to
+    // 5.0.36: query rows in {TP}search (never read — the core's legacy search
+    // used search.php) and one empty placeholder row per table that search
+    // needed. {TP}search goes in WBCE 2.0: only clean it where it exists.
+    if ($database->tableExists('{TP}search')) {
+        $database->query(
+            "DELETE FROM `{TP}search` WHERE (`name` = 'module' AND `value` = 'news_img') OR `extra` = 'news_img'"
+        );
+    }
+    $database->query("DELETE FROM `{TP}mod_news_img_posts` WHERE `section_id` = 0 AND `title` = ''");
+    $database->query("DELETE FROM `{TP}mod_news_img_groups` WHERE `section_id` = 0 AND `title` = ''");
+    $database->query("DELETE FROM `{TP}mod_news_img_settings` WHERE `section_id` = 0");
 
-    // install the droplet(s)
+    // search.php served the legacy core search, gone in WBCE 1.7;
+    // search_index.php (WBCE Search) replaces it.
+    if (is_file(__DIR__ . '/search.php')) {
+        @unlink(__DIR__ . '/search.php');
+    }
+
+    // install the droplet — only when it is missing: an existing one may
+    // carry the site's own changes, which a re-import would overwrite
     if(!defined('CAT_PATH')) {
-        try {
-            // workaround for problem with global $module_directory overwritten
-            // by functions.inc.php here
-            if (isset($module_directory)) { $orig_module_dir = $module_directory; } 
-            include WB_PATH.'/modules/droplets/functions.inc.php';
-            make_dir(WB_PATH.'/temp/unzip');
-            wbce_unpack_and_import(WB_PATH.'/modules/news_img/droplets/droplet_fetchNewsItems.zip', WB_PATH . '/temp/unzip/');
-            rm_full_dir(WB_PATH.'/temp/unzip');
-            if (isset($orig_module_dir)) { $module_directory = $orig_module_dir; }
-        } catch ( \Exception $e ) {}
+        $bDropletMissing = $database->tableExists('{TP}mod_droplets')
+            && (int) $database->fetchValue(
+                "SELECT COUNT(*) FROM `{TP}mod_droplets` WHERE `name` = ?", ['fetchNewsItems']
+            ) === 0;
+        if ($bDropletMissing) {
+            try {
+                // workaround for problem with global $module_directory overwritten
+                // by functions.inc.php here
+                if (isset($module_directory)) { $orig_module_dir = $module_directory; }
+                include_once WB_PATH.'/modules/droplets/functions.inc.php';
+                make_dir(WB_PATH.'/temp/unzip');
+                wbce_unpack_and_import(WB_PATH.'/modules/news_img/droplets/droplet_fetchNewsItems.zip', WB_PATH . '/temp/unzip/');
+                rm_full_dir(WB_PATH.'/temp/unzip');
+                if (isset($orig_module_dir)) { $module_directory = $orig_module_dir; }
+            } catch ( \Exception $e ) {}
+        }
     } else {
         CAT_Helper_Droplet::installDroplet(WB_PATH.'/modules/news_img/droplets/droplet_fetchNewsItems.zip');
     }

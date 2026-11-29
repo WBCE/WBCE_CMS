@@ -131,3 +131,51 @@
     /* Optional: Ensure they use a font that renders symbols well */
     font-family: "Segoe UI Symbol", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
 }
+
+/* --- Addon advisories on the start page ---------------------------
+   admin/interface/update_functions.php (wbceAdvisoryBoxesHtml());
+   long boxes: icon at the top instead of centred, links recognisable */
+
+.wbce-advisory {
+    text-align: left;    /* the flat theme's own .alertbox_error is right-aligned */
+}
+.wbce-advisory .signal-icon {
+    top: 14px;
+    transform: none;
+}
+.wbce-advisory a {
+    color: inherit;
+    text-decoration: underline;
+}
+.wbce-advisory ul {
+    margin: 4px 0 0 20px;
+    padding: 0;
+}
+.wbce-advisory code {
+    overflow-wrap: anywhere;
+}
+/* "do not show again" / "show hidden ones again": quiet, link-like */
+.wbce-advisory-dismiss,
+.wbce-advisory-restore-btn {
+    background: none;
+    border: 0;
+    padding: 0;
+    margin: 6px 0 0;
+    font: inherit;
+    font-size: .9em;
+    color: inherit;
+    opacity: .75;
+    text-decoration: underline dotted;
+    cursor: pointer;
+    box-shadow: none;
+    min-height: 0;
+    text-transform: none;
+}
+.wbce-advisory-dismiss:hover,
+.wbce-advisory-restore-btn:hover {
+    opacity: 1;
+}
+.wbce-advisory-restore {
+    margin: 0 0 12px;
+    text-align: right;
+}

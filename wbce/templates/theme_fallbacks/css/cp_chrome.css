@@ -169,7 +169,6 @@ nav.cp-tabs.tabs-right ul:not(:has(.area-title))::before {
     max-width: 100%;
     width: 100%;
 }
-
 nav.cp-tabs a {
     display: flex;
     align-items: center;
@@ -184,6 +183,75 @@ nav.cp-tabs a {
     white-space: nowrap;
     transition: color .12s, background .12s;
 }
+
+
+/* ── Sub tab bar ───────────────────────────────────────────────────
+   Second navigation level, sits between nav.cp-tabs and .cp-pane-inlay.
+   Same nav > ul > li > a structure and same .sel as the tab bar above —
+   deliberately not a new convention, just one level down. Use it for
+   places (Form Generator / Field Management), never for actions; a
+   button promises something to happen, these only change where you are.
+   ────────────────────────────────────────────────────────────────── */
+
+nav.cp-subtabs {
+    display: flex;
+    align-items: stretch;
+    min-height: 2.15rem;
+    padding: 0 .5rem 0 .8rem;
+    border-bottom: 1px solid var(--border);
+    /* Scroll rather than wrap — a wrapped second row would double the
+       header height and push the content down, which is exactly what
+       this component exists to avoid. */
+    overflow-x: auto;
+    scrollbar-width: thin;
+}
+nav.cp-subtabs ul {
+    display: flex;
+    align-items: stretch;
+    gap: 2px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    flex: 1;
+}
+nav.cp-subtabs a {
+    display: inline-flex;
+    align-items: center;
+    gap: .45em;
+    padding: .45rem .8rem;
+    font-size: .85rem;
+    font-weight: 500;
+    line-height: 1.2;
+    text-decoration: none;
+    white-space: nowrap;
+    /* The marker is always present, only transparent — otherwise the
+       row jumps by 2px the moment an item becomes active. */
+    border-bottom: 2px solid transparent;
+    transition: color .12s, background .12s, border-color .12s;
+}
+nav.cp-subtabs a.sel { font-weight: 600; }
+nav.cp-subtabs a[aria-disabled="true"] { pointer-events: none; opacity: .45; }
+nav.cp-subtabs a > i { font-size: .95em; }
+
+/* Counter pill, e.g. "Field Management 38" */
+nav.cp-subtabs .cp-subtab-count {
+    font-size: .68rem;
+    font-weight: 700;
+    line-height: 1;
+    padding: .15rem .35rem;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* Group divider */
+nav.cp-subtabs li.cp-subtabs-sep {
+    width: 1px;
+    margin: .5rem .45rem;
+    flex: 0 0 1px;
+}
+
+/* Action slot — same class name as .cp-toolbar's */
+nav.cp-subtabs .pull-right { margin-left: auto; }
 
 
 /* ── Content inlay ─────────────────────────────────────────────── */
@@ -312,6 +380,28 @@ nav.cp-tabs a {
     color: inherit;    
 }
 
+/* Plain-text action in the heading (e.g. "Show advanced options »"):
+   no button chrome, reads like a link */
+.cp-card-head .cp-head-link {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    margin: 0 0 0 auto;
+    font: inherit;
+    font-weight: normal;
+    text-transform: none;
+    letter-spacing: normal;
+    color: inherit;
+    opacity: .75;
+    cursor: pointer;
+}
+.cp-card-head .cp-head-link:hover,
+.cp-card-head .cp-head-link:focus-visible {
+    opacity: 1;
+    text-decoration: underline;
+}
+
 /* Close / pull-right link in heading */
 .pull-right,
 .cp-card-close {
@@ -345,7 +435,16 @@ nav.cp-tabs a {
 .cp-card-body.has-aside {
     display: grid;
     grid-template-columns: 61.8% 38.2%;
-    align-items: start;
+    /* stretch, not start: the aside's background and divider run the
+       full height of the card, not just as far as its own fields */
+    align-items: stretch;
+}
+/* The card is the query container: whether the two columns fit depends
+   on the CARD's width, not the window's — the backend's sidebar takes a
+   varying share of the window. See "Two-column form" at the end. */
+.cp-toggle-section:has(> section.has-aside),
+.cp-card:has(> .cp-card-body.has-aside) {
+    container: cp-card / inline-size;
 }
 
 .cp-card-main  { min-width: 0; }
@@ -467,6 +566,100 @@ label.cp-required::after,
     line-height: 1.4;
 }
 
+/* The display rules above (grid/flex) would otherwise beat the
+   [hidden] attribute that scripts use to show and hide rows/cards. */
+.cp-settings[hidden],
+.cp-setting-row[hidden] {
+    display: none;
+}
+
+/* Field error (set by script after a failed save) */
+.cp-setting-error {
+    font-size: .72rem;
+    line-height: 1.4;
+    color: var(--danger);
+}
+.cp-setting-row.has-error input,
+.cp-setting-row.has-error select,
+.cp-setting-row.has-error textarea {
+    border-color: var(--danger);
+}
+
+/* Text input across the whole value column */
+/* [type] in the selector: it must out-rank ".cp-toggle-section
+   input[type="text"]" further down, which caps inputs at 300px */
+.cp-setting-value input[type="text"].cp-full {
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+}
+
+/* Shown, not editable (e.g. the username under "My data") */
+.cp-setting-value input[type="text"].cp-readonly {
+    background: var(--surface3);
+    color: var(--text-muted);
+    cursor: default;
+}
+
+/* Monospace fields (title, description, keywords: lengths readable at a
+   glance). [type] for the same reason as .cp-full above. */
+.cp-setting-value input[type="text"].cp-mono,
+.cp-setting-value textarea.cp-mono {
+    font-family: var(--font-mono);
+}
+
+/* Character counter, right-aligned under its field */
+.cp-counter {
+    align-self: flex-end;
+    font-family: var(--font-mono);   /* digits keep their width while typing */
+    font-size: .72rem;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+.cp-counter.is-good { color: var(--success); }
+.cp-counter.is-bad  { color: var(--danger); }
+
+/* Code fields (CodeMirror_Config without toolbar) look like the other
+   fields: same frame, same minimum height as a 3-row textarea */
+.cp-setting-value .CodeMirror {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    background: var(--surface);
+}
+.cp-setting-value .CodeMirror-scroll {
+    min-height: 3.6em;
+}
+.cp-setting-value .CodeMirror-lines {
+    padding: 5px 4px;
+}
+.cp-setting-value .CodeMirror-focused {
+    /* as input/textarea:focus below */
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-s);
+}
+
+/* Code-ish textareas (HTML snippets) */
+textarea.cp-code {
+    font-family: var(--font-mono);
+    font-size: .8rem;
+}
+
+/* r/w/x × user/group/others grid */
+table.cp-filemode {
+    width: auto;
+    border-collapse: collapse;
+}
+table.cp-filemode th,
+table.cp-filemode td {
+    padding: .15rem .7rem;
+    text-align: center;
+    font-size: .75rem;
+}
+table.cp-filemode tbody th {
+    text-align: left;
+    font-weight: 600;
+}
+
 
 /* ── Buttons row ───────────────────────────────────────────────── */
 
@@ -475,12 +668,18 @@ label.cp-required::after,
     display: flex;
     align-items: center;
     gap: .45rem;
-    padding: .55rem 1rem;
+    padding: .05rem 1rem;
     border-top: 1px solid var(--border);
     /* Round bottom corners to match the card container */
     border-radius: 0 0 var(--r) var(--r);
 }
-.pos-right {
+/* Scoped (not bare ".pos-right") so this beats the legacy ACPI_content.css
+   ".button { margin-left: 3px }" rule regardless of CSS load order — both
+   are single-class-specificity otherwise, so source order would decide,
+   and on pages where ACPI_content.css loads after this file the button
+   silently lost its right alignment. */
+.cp-buttons-row .pos-right,
+.cp-card-foot   .pos-right {
     margin-left: auto;
 }
 /* First .pos-right pushes itself right (existing rule).
@@ -601,46 +800,20 @@ label.cp-required::after,
 
 
 /* ============================================
-   Switch Variables
-   ============================================ */
-:root {
-  --switch-width:               2.8rem;
-  --switch-height:              1.4rem;
-  --switch-padding:             0.19rem;
-  --switch-border-radius:       1rem;
+   Switch Variables — DIMENSIONS ONLY
+   ============================================
+   Colours, shadows and knob fill live in cp_theme.css (see its
+   "Switch colours" block) — this file stays colour-free by doctrine
+   (see the header at the top).
 
-  --switch-bg-off:              #cfc9ca;
-  --switch-bg-on:               #77b628;
-  --switch-shadow-inset-off:    1px 1px 10px rgba(0, 0, 0, 0.5);
-  --switch-shadow-inset-on:     1px 1px 5px rgba(0, 0, 0, 0.2);
-
-  --switch-label-color-off:     #fff;
-  --switch-label-color-on:      #fff;
-  --switch-label-font-size:     0.65rem;
-
-  --switch-knob-size:           1.005rem;
-  --switch-knob-bg:             #f7f7f7;
-  --switch-knob-shadow:         1px 1px 10px 0 rgba(0, 0, 0, 0.3);
-  --switch-knob-pos-off:        0.25rem;
-  --switch-knob-pos-on:         1.6rem;
-
-  --switch-labeled-width:       7rem;
-  --switch-labeled-knob-pos-on: 5.68rem;
-
-  --switch-transition:          all 0.25s ease-in-out;
-
-  /* Radio-specific */
-  --switch-radio-font-size:     0.65rem;
-  --switch-radio-gap:           0.45rem;
-  --switch-radio-on:            #6087b2;
-  --switch-radio-padding:       0.22rem 0.7rem 0.22rem 0.3rem;
-  --switch-radio-knob-size:     1rem;
-  --switch-radio-group-gap:     0.4rem;
-}
-
-
-/* ============================================
-   Switch Variables
+   History: this block existed TWICE, back to back, with conflicting
+   values (border-radius 1rem vs 2rem, bg-on #77b628 vs #a9d249,
+   label-font-size 0.65 vs 0.7rem). The second won for everything it
+   declared, while --switch-labeled-width / --switch-labeled-knob-pos-on
+   and all --switch-radio-* survived only from the first — so the
+   .labeled variant was sized by block 1 while the base switch used
+   block 2. Merged here into one block carrying the values that were
+   actually in effect, so appearance is unchanged.
    ============================================ */
 :root {
   --switch-width:                   2.8rem;
@@ -648,26 +821,25 @@ label.cp-required::after,
   --switch-padding:                 0.19rem;
   --switch-border-radius:           2rem;
 
-  --switch-bg-off:                  #cfc9ca;
-  --switch-bg-on:                   #a9d249;
-  --switch-radio-on:                #6087b2;
-
-  --switch-shadow-inset-on:         1px 1px 5px rgba(0, 0, 0, 0.2);
-
-  --switch-label-color-off:         #fff;
-  --switch-label-color-on:          #fff;
   --switch-label-font-size:         0.7rem;
 
   --switch-knob-size:               1.005rem;
-  --switch-knob-bg:                 #f7f7f7;
-  --switch-knob-shadow:             1px 1px 10px 0 rgba(0, 0, 0, 0.3);
   --switch-knob-pos-off:            0.25rem;
   --switch-knob-pos-on:             1.6rem;
 
+  /* .labeled variant — wide switch with On/Off text inside */
+  --switch-labeled-width:           7rem;
+  --switch-labeled-knob-pos-on:     5.68rem;
   --switch-labeled-padding:         0.22rem 0.7rem 0.22rem 0.3rem;
 
   --switch-transition:              all 0.25s ease-in-out;
 
+  /* Radio-specific (segmented control) */
+  --switch-radio-font-size:         0.65rem;
+  --switch-radio-gap:               0.45rem;
+  --switch-radio-padding:           0.22rem 0.7rem 0.22rem 0.3rem;
+  --switch-radio-knob-size:         1rem;
+  --switch-radio-group-gap:         0.4rem;
 }
 
 
@@ -693,6 +865,11 @@ input[switch] + label {
   position: relative;
   font-family: inherit;
   transition: var(--switch-transition);
+  /* a control, not text: a click must not leave a text caret or a
+     selection on it (visible with caret browsing / double clicks) */
+  -webkit-user-select: none;
+  user-select: none;
+  caret-color: transparent;
 }
 
 input[switch] + label:before {
@@ -807,7 +984,13 @@ input[switch] + label.labeled:after {
   transition: var(--switch-transition);
 }
 
-/* checked: Knob */
+/* checked: knob to the right, text to the left (padding mirrored — the
+   narrow side always belongs to the knob). Like the plain switch, whose
+   knob moves from --switch-knob-pos-off to -on. */
+input[switch]:checked + label.labeled {
+  flex-direction: row-reverse;
+  padding: 0.22rem 0.3rem 0.22rem 0.7rem;
+}
 input[switch]:checked + label.labeled:before {
   left: auto;
   box-shadow: var(--switch-knob-shadow);
@@ -829,56 +1012,84 @@ input[switch=bool]:checked + label.labeled {
 
 
 /* ============================================
-   Radio Switches
-   ============================================ */
+   Radio Switches — segmented control
+   ============================================
+   Markup (unchanged since the pill version):
+     <div class="radio-switch-group">
+       <input type="radio" class="switch-radio" id="x_a" …><label for="x_a">A</label>
+       …
+     </div>
+   The container is whatever DIRECTLY holds the radios — .radio-switch-group,
+   or a plain wrapper (menu_link uses .cb); :has() turns either into the
+   track, so the inline whitespace between the labels can't open gaps.
+   Track = the switch's "off" grey, chosen segment = its knob (colours in
+   cp_theme.css, --seg-*). */
+:root {
+  --seg-padding:      var(--switch-padding);
+  --seg-height:       var(--switch-height);
+  --seg-item-pad-x:   0.8rem;
+  --seg-radius:       6px;
+  --seg-item-radius:  4px;
+}
+
 input[type="radio"].switch-radio {
   display: none;
+}
+
+.radio-switch-group,
+:has(> input[type="radio"].switch-radio) {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0;
+  align-items: center;
+  /* Only as wide as its segments — also inside a flex column such as
+     .cp-setting-value, which would otherwise stretch it to full width. */
+  width: fit-content;
+  max-width: 100%;
+  align-self: flex-start;
+  padding: var(--seg-padding);
+  border-radius: var(--seg-radius);
+  background-color: var(--seg-track-bg);
+  box-shadow: var(--seg-track-shadow);
 }
 
 input[type="radio"].switch-radio + label {
   display: inline-flex;
   align-items: center;
-  gap: var(--switch-radio-gap);
-  padding: var(--switch-radio-padding);
-  border-radius: var(--switch-border-radius);
+  height: var(--seg-height);
+  padding: 0 var(--seg-item-pad-x);
+  margin: 0;
+  border-radius: var(--seg-item-radius);
   cursor: pointer;
-  font-size: var(--switch-radio-font-size);
-  font-weight: 500;
+  font-size: var(--switch-label-font-size);
+  font-weight: 600;
+  letter-spacing: .03em;
   text-transform: uppercase;
   line-height: 1;
-  background-color: var(--switch-bg-off);
-  color: var(--switch-label-color-off);
+  color: var(--seg-label-color);
   transition: var(--switch-transition);
   user-select: none;
   white-space: nowrap;
 }
 
-input[type="radio"].switch-radio + label::before {
-  content: "";
-  display: inline-block;
-  width: var(--switch-radio-knob-size);
-  height: var(--switch-radio-knob-size);
-  border-radius: 50%;
-  background-color: var(--switch-knob-bg);
-  box-shadow: 1px 1px 4px rgba(0, 0, 0, 0.25);
-  flex-shrink: 0;
-  transition: var(--switch-transition);
+input[type="radio"].switch-radio + label:hover {
+  background-color: var(--seg-hover-bg);
 }
 
 input[type="radio"].switch-radio:checked + label {
-  background-color: var(--switch-radio-on);
-  box-shadow: var(--switch-shadow-inset-on);
+  background-color: var(--seg-on-bg);
+  box-shadow: var(--seg-on-shadow);
+  color: var(--seg-on-color);
 }
 
-input[type="radio"].switch-radio:checked + label::before {
-  box-shadow: var(--switch-knob-shadow);
+input[type="radio"].switch-radio:focus-visible + label {
+  outline: 2px solid var(--switch-radio-on);
+  outline-offset: 1px;
 }
 
-.radio-switch-group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--switch-radio-group-gap);
-  align-items: center;
+input[type="radio"].switch-radio:disabled + label {
+  opacity: .45;
+  cursor: not-allowed;
 }
 
 
@@ -1033,6 +1244,53 @@ span.cp-label {
     border: 1px solid var(--border);
     white-space: nowrap;
     cursor: default;
+}
+
+
+/* ── State badge ───────────────────────────────────────────────── */
+/*
+ * .cp-badge — a small pill stating the CURRENT STATE of the row/record
+ * it sits in: Draft, Scheduled, Expired, Archived, Hidden, Members only…
+ *
+ * Distinct from .cp-label / span.usergroup, which tags a record with an
+ * ASSOCIATION (a usergroup it belongs to) rather than a state. Keep them
+ * apart: a state answers "what is this right now", a label answers
+ * "what is this attached to".
+ *
+ * State is carried by a modifier class, never by an inline colour, so a
+ * theme can restyle every badge in the CMS at once:
+ *
+ *   <span class="cp-badge cp-badge--draft">Draft</span>
+ *
+ * Modifiers (colours in cp_theme.css):
+ *   --draft   pending / not yet live      (warning)
+ *   --live    active / published          (success)
+ *   --warn    expiring / needs attention  (warning, stronger)
+ *   --stop    blocked / nobody can see it (danger)
+ *   --muted   inert / archived / hidden   (neutral, default when omitted)
+ *
+ * Multiple badges may sit side by side when the states are independent
+ * (e.g. "Published" + "Archived" — archived does not imply unpublished).
+ */
+.cp-badge {
+    display: inline-block;
+    padding: .1em .5em;
+    border-radius: 999px;
+    font-size: .72em;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: .01em;
+    white-space: nowrap;
+    vertical-align: baseline;
+    cursor: default;
+}
+
+/* Icon-only variant — for dense list rows where the label would crowd */
+.cp-badge.is-icon {
+    padding: .1em .4em;
+}
+.cp-badge.is-icon i {
+    font-size: 1.05em;
 }
 
 
@@ -1360,14 +1618,6 @@ code, tt, var, kbd {
     .cp-setting-name {
         text-align: left;
     }
-    .cp-toggle-section > section.has-aside,
-    .cp-card-body.has-aside {
-        grid-template-columns: 1fr;
-    }
-    .cp-card-aside {
-        border-left: none;
-        border-top: 1px solid var(--border);
-    }
     .link-cards-grid {
         grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
     }
@@ -1405,25 +1655,46 @@ code, tt, var, kbd {
     .md-show-block  { display: none; }
 }
 
-/* ── Two-column form: stack main column labels sooner ──────────────
-   In a has-aside layout the main column is only 61.8% wide.
-   The 22/78 label/value grid breaks around 960px — switch to
-   stacked (label above value) before labels start wrapping.
-   The two columns themselves collapse at 680px (below).           */
+/* ── Two-column form (has-aside) ─────────────────────────────────────
+   Measured on the CARD (container cp-card, set with has-aside above),
+   not on the window: the backend's sidebar takes a varying share of it,
+   so a window rule fired far too late and the aside was squeezed.
 
-@media (max-width: 960px) {
-    .cp-toggle-section > section.has-aside .cp-card-main .cp-setting-row,
-    .cp-card-body.has-aside .cp-card-main .cp-setting-row {
+   Card ≤ 780px: the main column (61.8%) is too narrow for label | value
+                 — labels go above their fields, as in the aside.
+   Card ≤ 600px: one column; the aside follows the main column.     */
+
+@container cp-card (max-width: 780px) {
+    .cp-card-main .cp-setting-row {
         grid-template-columns: 1fr;
         gap: .2rem;
     }
-    .cp-toggle-section > section.has-aside .cp-card-main .cp-setting-name,
-    .cp-card-body.has-aside .cp-card-main .cp-setting-name {
+    .cp-card-main .cp-setting-name {
         text-align: left;
         font-size: .7rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: .04em;
         padding-top: 0;
+    }
+}
+
+@container cp-card (max-width: 600px) {
+    /* the same selectors as the two-column rule: a container query adds
+       no specificity, a shorter selector would lose */
+    .cp-toggle-section > section.has-aside,
+    .cp-card-body.has-aside {
+        grid-template-columns: 1fr;
+    }
+    .cp-card-aside {
+        border-left: none;
+        border-top: 1px solid var(--border);
+    }
+    /* one column: the main fields as wide as the aside's below them
+       (they are capped at 300px beside an aside) */
+    .cp-card-main .cp-setting-value :is(input[type="text"], input[type="email"],
+        input[type="password"], input[type="number"], select, textarea),
+    .cp-card-main .cp-setting-value > .ws-el {
+        max-width: 100%;
     }
 }

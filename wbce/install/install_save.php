@@ -42,8 +42,9 @@ if (!file_exists($enFile) || !is_file($enFile) || !is_readable($enFile)) {
     die('Critical Error: Base language file (EN) not found!');
 }
 include $enFile;
-// Get language from POST (from the install form) or fallback to EN
-$langCode = strtoupper(trim($_POST['default_language'] ?? $_GET['lang'] ?? 'EN'));
+// Messages in the language the form was shown in (_lang, '' = EN); older
+// forms without it fall back to the chosen backend language
+$langCode = strtoupper(trim($_POST['_lang'] ?? $_POST['default_language'] ?? $_GET['lang'] ?? 'EN'));
 if ($langCode !== 'EN' && preg_match('/^[A-Z]{1,5}$/', $langCode)) {
     $filePath = $langDir . $langCode . '.php';
     if (file_exists($filePath) && is_file($filePath) && is_readable($filePath)) {
@@ -67,11 +68,13 @@ if (!isset($_POST['wb_url']) || $_POST['wb_url'] == '') {
     $wb_url = rtrim($_POST['wb_url'], '\\/');
 }
 
-if (!isset($_POST['default_timezone']) || !is_numeric($_POST['default_timezone'])) {
+// an IANA zone name ("Europe/Berlin")
+require_once dirname(__DIR__) . '/framework/DateTimeFormat.php';
+if (!isset($_POST['default_timezone']) || !DateTimeFormat::isZone((string) $_POST['default_timezone'])) {
     set_error(d('e3: ') . 'Please select a valid default timezone', 'default_timezone');
     $_isError = true;
 } else {
-    $default_timezone = $_POST['default_timezone'] * 60 * 60;
+    $default_timezone = (string) $_POST['default_timezone'];
 }
 
 $sLangDir = str_replace('\\', '/', dirname(__DIR__) . '/languages/');
@@ -198,8 +201,7 @@ if (!isset($_POST['admin_repassword']) || $_POST['admin_repassword'] === '') {
 }
 
 if ($_isError) {
-    header('Location: index.php?sessions_checked=true');
-    exit;
+    back_to_form();
 }
 
 // Parse optional host:port (mysql only)
@@ -485,17 +487,18 @@ $settings = [
     'string_file_mode'      => $file_mode,
     'string_dir_mode'       => $dir_mode,
     'page_level_limit'      => 8,
-    'default_template'      => 'wbcezon',
+    'default_template'      => 'eiziben',
     'page_trash'            => 'inline',
     'intro_page'            => false,
     'redirect_timer'        => '500',
     'sec_anchor'            => 'wbce_',
     'wb_secform_secret'     => bin2hex(random_bytes(16)),
-    'wb_secform_secrettime' => '86400',
     'wb_secform_timeout'    => '7200',
     'wb_secform_tokenname'  => 'formtoken',
-    'wb_secform_usefp'      => false,
     'er_level'              => 'E3',
+    // the administrators group carries "Preferences → Modify" already
+    // (install_data.sql) — install/update.php must not grant it again
+    'preferences_right_granted' => '1',
 ];
 
 $sOk = $sFail = 0;
@@ -531,7 +534,7 @@ $database->insertRow('{TP}users', [
     'password'           => password_hash($admin_password, PASSWORD_BCRYPT),
     'email'              => $admin_email,
     'language'           => $default_language,
-    'timezone'           => $default_timezone,
+    'timezone'           => '',   // follows the system default
     'display_name'       => 'Administrator',
     'home_folder'        => '',
     'signup_checksum'    => date('Y-m-d H:i:s'),
@@ -660,6 +663,16 @@ log_info($MENU['LANGUAGES'].':'. $langOk);
 // 8. FINALIZE
 // =============================================================================
 log_sep($TXT['log_finalizing'] ?? 'Finalizing installation');
+
+// var/ (database, logs, backups) must not be web-accessible; the .htaccess
+// ships with the core, but FTP uploads often drop dotfiles
+if (function_exists('protectVarDirectory')) {
+    if (protectVarDirectory()) {
+        log_ok('var/.htaccess in place');
+    } else {
+        log_warn('var/.htaccess could not be written — make sure var/ is not web-accessible');
+    }
+}
 
 
 Settings::exportSnapshot(true);

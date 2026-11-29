@@ -10,27 +10,28 @@
  * @license GNU GPL2 (or any later version)
  */
 
-require('../../../config.php');
-require_once(WB_PATH . '/framework/class.admin.php');
+/**
+ * Switches drag & drop ordering of the page tree on or off
+ * (jsadmin setting mod_jsadmin_ajax_order_pages).
+ *
+ * Called from the switch below the page tree. The new state arrives as an
+ * IDKEY ('on' / 'off', purpose 'pages_dragdrop') issued by page_tree.php —
+ * a forged, reused or expired link changes nothing.
+ */
+
+require '../../../config.php';
 $admin = new admin('Pages', 'pages');
 
-if (!isset($_GET['dd']) || !is_numeric($_GET['dd'])) {
-    exit();
+$sState = (string) $admin->checkIDKEY('dd', '', 'GET', false, 'pages_dragdrop');
+if ($sState !== 'on' && $sState !== 'off') {
+    $admin->print_error($MESSAGE['GENERIC_SECURITY_ACCESS'], ADMIN_URL . '/pages/index.php');
 }
 
-$query_order_pages = sprintf(
-    "UPDATE `" . TABLE_PREFIX . "mod_jsadmin` 
-								SET `value` = '%d' 
-								WHERE `name` = 'mod_jsadmin_ajax_order_pages'",
-    $_GET['dd']
+$database->query(
+    "UPDATE `{TP}mod_jsadmin` SET `value` = ? WHERE `name` = ?",
+    [$sState === 'on' ? 1 : 0, 'mod_jsadmin_ajax_order_pages']
 );
-
-$database->query($query_order_pages);
-if ($database->is_error()) {
-    $admin->print_error($database->get_error(), ADMIN_URL . '/pages/index.php');
-} else {
-    $admin->print_success($TEXT['SUCCESS'], ADMIN_URL . '/pages/index.php');
+if ($database->hasError()) {
+    $admin->print_error($database->getError(), ADMIN_URL . '/pages/index.php');
 }
-$admin->print_footer();
-?>
-
+$admin->print_success($TEXT['SUCCESS'], ADMIN_URL . '/pages/index.php');

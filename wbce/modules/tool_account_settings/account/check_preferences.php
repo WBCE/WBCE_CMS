@@ -16,6 +16,10 @@ defined('WB_PATH') or die("Cannot access this file directly");
 
 
 $oAccounts = new Accounts();
+// accounts without the right "Preferences → Modify" are managed by the administrator
+if (!$oAccounts->mayEditOwnData()) {
+    $oAccounts->print_error('MESSAGE:PREFERENCES_LOCKED', WB_URL);
+}
 // Check FTAN
 if (!$oAccounts->checkFTAN()) {
     $oAccounts->print_error('MESSAGE:GENERIC_SECURITY_ACCESS', WB_URL);
@@ -24,15 +28,14 @@ if (!$oAccounts->checkFTAN()) {
 $oMsgBox = new Alerts(useSession: true); // stores messages in session via ->redirect()
 $aMsg    = array();
 
-$sCurrPassword = $oAccounts->get_post('current_password');
-$sEncPassword  = $oAccounts->checkPasswordPattern($sCurrPassword);
+$sCurrPassword = (string) $oAccounts->get_post('current_password');
 $sNewEmail     = $oAccounts->get_post('email');
 $iUserID       = (int)$oAccounts->get_user_id();
 
-// validate confirmation password
-if (is_array($sEncPassword)){
-    $aMsg['error'][] = 'MESSAGE:PREFERENCES_CURRENT_PASSWORD_INCORRECT';
-} elseif ($oAccounts->doCheckPassword($iUserID,$sCurrPassword)===false) {
+// validate confirmation password — doCheckPassword() alone: the policy of
+// checkPasswordPattern() is for NEW passwords; an older, shorter password
+// must still confirm changes
+if ($sCurrPassword === '' || $oAccounts->doCheckPassword($iUserID, $sCurrPassword) === false) {
     $aMsg['error'][] = 'MESSAGE:PREFERENCES_CURRENT_PASSWORD_INCORRECT';
 } else { 
 
@@ -40,7 +43,8 @@ if (is_array($sEncPassword)){
     $sDisplayName  = remove_special_characters(strip_tags($oAccounts->get_post('display_name')));
     $sLC           = $oAccounts->get_post('language');
     $sLanguage     = preg_match('/^[A-Z]{2}$/', $sLC) ? $sLC : 'EN';
-    $sTimezone     = is_numeric($oAccounts->get_post('timezone')) ? $oAccounts->get_post('timezone')*60*60 : 0;
+    // a zone name, '' = system default (an unknown value counts as default)
+    $sTimezone     = DateTimeFormat::storedZone((string) $oAccounts->get_post('timezone'));
     $sDateFormat   = $oAccounts->get_post('date_format');
     $sTimeFormat   = $oAccounts->get_post('time_format');
 
@@ -89,8 +93,15 @@ if (is_array($sEncPassword)){
 
         // update SESSION values
         $_SESSION['DISPLAY_NAME'] = $sDisplayName;
-        $_SESSION['TIMEZONE']     = $sTimezone;
-        $_SESSION['LANGUAGE']     = $sLanguage; 
+        if ($sTimezone === '') {
+            unset($_SESSION['TIMEZONE_NAME'], $_SESSION['TIMEZONE']);
+            $_SESSION['USE_DEFAULT_TIMEZONE'] = true;
+        } else {
+            $_SESSION['TIMEZONE_NAME'] = $sTimezone;
+            $_SESSION['TIMEZONE']      = DateTimeFormat::offsetSeconds($sTimezone);
+            unset($_SESSION['USE_DEFAULT_TIMEZONE']);
+        }
+        $_SESSION['LANGUAGE']     = $sLanguage;
         $_SESSION['HTTP_REFERER'] = ($_SESSION['LANGUAGE'] == LANGUAGE) ? $_SESSION['HTTP_REFERER'] : WB_URL;
         $_SESSION['HTTP_REFERER'] = PREFERENCES_URL.'?lang='.$_SESSION['LANGUAGE'];
         $_SESSION['CHECK_PREFERENCES'] = true;

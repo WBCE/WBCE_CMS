@@ -7,11 +7,11 @@
  */
 
 $module_name        = 'Captcha &amp; Spambeskyttelse';
-$module_description = 'Administrasjonsverkt&oslash;y for konfigurering av ALTCHA captcha';
+$module_description = 'Administrasjonsverktøy for konfigurering av ALTCHA captcha';
 
 // ── General ──────────────────────────────────────────────────────────────────
 $CAPTCHA['HEADING']            = 'Captcha &amp; Spambeskyttelse';
-$CAPTCHA['HOWTO']              = 'Konfigurer ALTCHA proof-of-work captcha og Honeypot-spamfilteret. Begge beskytter skjemaer p&aring; hele nettstedet uten brukerbelastning.';
+$CAPTCHA['HOWTO']              = 'Konfigurer ALTCHA proof-of-work captcha og Honeypot-spamfilteret. Begge beskytter skjemaer på hele nettstedet uten brukerbelastning.';
 $CAPTCHA['CAPTCHA_TYPE']       = 'Captcha-type';
 $CAPTCHA['CAPTCHA_EXP']        = 'ALTCHA er en selvhostet, personvernvennlig proof-of-work captcha. Ingen tredjepartstjeneste kreves.';
 $CAPTCHA['USE_SIGNUP_CAPTCHA'] = 'Aktiver captcha for registreringer';
@@ -28,7 +28,7 @@ $CAPTCHA['AUTO_OFF']           = 'Manuell (klikk)';
 $CAPTCHA['AUTO_ONLOAD']        = 'Automatisk';
 $CAPTCHA['AUTO_ONSUBMIT']      = 'Ved skjemainnsending';
 $CAPTCHA['DELAY_LABEL']        = 'Forsinkelse';
-$CAPTCHA['DELAY_HINT']         = 'ms pause f&oslash;r PoW starter — gj&oslash;r automatiserte angrep vanskeligere';
+$CAPTCHA['DELAY_HINT']         = 'ms pause før PoW starter — gjør automatiserte angrep vanskeligere';
 $CAPTCHA['HIDEFOOTER']         = 'Skjul "Powered by ALTCHA"-footer';
 $CAPTCHA['HIDELOGO']           = 'Skjul ALTCHA-logo';
 $CAPTCHA['COLOR_BRAND']        = 'Aksentfarge';
@@ -42,7 +42,7 @@ $CAPTCHA['COLOR_DEFAULT']      = 'Standard';
 $CAPTCHA['CORNER_SQUARE']      = 'Firkantet';
 $CAPTCHA['CORNER_LIGHT']       = 'Litt avrundet';
 $CAPTCHA['CORNER_ROUND']       = 'Rund';
-$CAPTCHA['PREVIEW']            = 'Forh&aring;ndsvisning';
+$CAPTCHA['PREVIEW']            = 'Forhåndsvisning';
 $CAPTCHA['WIDGET_FOOTER_TEXT'] = 'Beskyttet av ALTCHA';
 
 // ── No HTTPS fallback ────────────────────────────────────────────────────────

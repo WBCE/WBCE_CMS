@@ -42,7 +42,7 @@ if (isset($_POST['manage_posts']) && is_array($_POST['manage_posts']) && !$admin
     }
 }
 
-$post_id = $admin->checkIDKEY('post_id', 0, 'GET');
+$post_id = $admin->checkIDKEY('post_id', 0, 'GET', false, 'post');
 if (defined('WB_VERSION') && (version_compare(WB_VERSION, '2.8.3', '>'))) {
     $post_id = intval($_GET['post_id']);
 }
@@ -61,7 +61,12 @@ if (isset($_GET['value']) && ($_GET['value']==0)) {
     $value=0;
 }
 
-$_POST['manage_posts'] = array($post_id);
+// The object must belong to the section modules/admin.php has checked
+if (!mod_nwi_post_in_section($post_id, $section_id)) {
+    mod_nwi_refuse($page_id);
+}
+
+$_POST['manage_posts'] = array((int) $post_id);
 $result = mod_nwi_post_activate($value);
 
 // Check if there is a db error, otherwise say successful

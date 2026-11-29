@@ -114,12 +114,7 @@ function Ln_(string|array $str, int $n): string
     // The value is already the plural array or a plain format string —
     // no registry lookup needed, resolve directly.
     if (is_array($str)) {
-        if ($n === 0 && isset($str['zero'])) {
-            return sprintf((string)$str['zero'], $n);
-        }
-        $category = LangPlural::category(Lang::getLocale(), $n);
-        $form     = $str[$category] ?? $str['other'] ?? $str['many'] ?? $str['one'] ?? reset($str);
-        return sprintf((string)$form, $n);
+        return sprintf(LangPlural::select($str, Lang::getLocale(), $n), $n);
     }
 
     // A plain string value (not a key): Ln_('%d items', 5) → '5 items'
@@ -230,8 +225,10 @@ function _wbe_resolve(string $input): string
             $anyHit = true;
         } else {
             if (Lang::isTracking()) {
-                $trace  = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 3);
-                $caller = $trace[2] ?? $trace[1] ?? $trace[0];
+                // [0] = the call of _wbe_resolve() inside L_(),
+                // [1] = the call of L_() — that file/line is what to log
+                $trace  = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 2);
+                $caller = $trace[1] ?? $trace[0];
                 Lang::recordMiss($ns, $key, $caller['file'] ?? '', (int)($caller['line'] ?? 0));
             }
             $replacement = $fallback ?? ucfirst(strtolower(str_replace('_', ' ', $key)));

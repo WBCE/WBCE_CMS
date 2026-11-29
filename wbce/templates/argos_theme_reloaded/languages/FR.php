@@ -14,7 +14,7 @@
 $template_description = 'Advanced Backend-Theme for WBCE 1.x';
 
 //Texts
-$TEXT['ADMIN_ONLY'] = 'Seul l&apos;administrateur peut modifier ces r&eacute;glages';
+$TEXT['ADMIN_ONLY'] = 'Seul l&apos;administrateur peut modifier ces réglages';
 $TEXT['NO_SHOW_THUMBS'] = 'Cacher les vignettes';
-$TEXT['TEXT_HEADER'] = 'D&eacute;finir la taille des images par dossier</b><br><small><i>(Redimensionnement seulement lors d&apos;un nouvel upload)</i></small>';
+$TEXT['TEXT_HEADER'] = 'Définir la taille des images par dossier</b><br><small><i>(Redimensionnement seulement lors d&apos;un nouvel upload)</i></small>';
 $TEXT['LOGGED_IN_AS'] = 'Logged-In as';

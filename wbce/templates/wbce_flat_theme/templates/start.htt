@@ -4,6 +4,7 @@
     <h2 class="page_titel">Dashboard</h2>
     
     <div class="alertbox" style="{DISPLAY_WARNING};"> {WARNING} </div>
+    <div class="wbce-advisories" style="{DISPLAY_ADVISORIES};">{MODULE_ADVISORIES}</div>
     
     <div class="fg6">
         <div id="module_pages" class="themebox dashboard" style="{DISPLAY_PAGES};">
@@ -27,7 +28,7 @@
             <!-- ENDE tb_footer -->
         </div>
         <!-- ENDE themebox -->
-        <div id="module_preferences" class="themebox">
+        <div id="module_preferences" class="themebox" style="{DISPLAY_PREFERENCES};">
             <div class="tb_header"> <a href="{ADMIN_URL}/preferences/index.php"></a> </div>
             <div class="tb_content_outer">
                 <div class="tb_content"> <a class="tb_titel" href="{ADMIN_URL}/preferences/index.php">{PREFERENCES}</a> {PREFERENCES_OVERVIEW} </div>

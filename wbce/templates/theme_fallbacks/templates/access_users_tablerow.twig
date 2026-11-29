@@ -12,7 +12,7 @@
       md-hide        : id, reg. date, last login    (hidden < 960px)
 #}
 
-{% set IDKEY = getIDKEY(rec.user_id) %}
+{% set IDKEY = getIDKEY(rec.user_id, 'user') %}
 
 <tr id="uid_{{ rec.user_id }}"{% if extra_class|default('') %} class="{{ extra_class }}"{% elseif rec.user_id == hilite %} class="hilite"{% endif %}>
 
@@ -29,7 +29,7 @@
                  src="{{ WB_URL }}/languages/{{ rec.language }}.svg"
                  style="width:16px; vertical-align:middle"/>
         </span>
-        {% if has_permission('users_modify') and rec.user_id > 1 %}
+        {% if has_permission('users_modify') and rec.manageable|default(false) %}
             <a href="{{ ADMIN_URL }}/users/index.php?user_id={{ IDKEY }}&modify=1"
                hx-get="{{ ADMIN_URL }}/users/form.php?user_id={{ IDKEY }}"
                hx-target="#user-form-panel"
@@ -72,18 +72,19 @@
 
     {# Registration date — hidden on tablet and below #}
     <td class="md-hide" data-sort="{{ rec.signup_timestamp }}">        
-        <small>{% if rec.signup_timestamp %}{{ rec.signup_timestamp|date(DATE_FORMAT) }}{% else %}N/A{% endif %}</small><br>
+        <small>{% if rec.signup_timestamp %}{{ rec.signup_timestamp|datetime }}{% else %}N/A{% endif %}</small><br>
         <small style="color:darkgrey"><nobr>{{ rec.reg_method }}</nobr></small>
     </td>
 
     {# Last login — hidden on tablet and below #}
     <td class="md-hide" data-sort="{% if rec.login_when == 0 %}1{% else %}{{ rec.login_when }}{% endif %}">
-            <small>{% if rec.login_when == 0 %}N/A{% else %}{{ rec.login_when|date(DATE_FORMAT ~'  H:i') }}{% endif %}</small>
+            <small>{% if rec.login_when == 0 %}N/A{% else %}{{ rec.login_when|datetime('datetime') }}{% endif %}</small>
     </td>
 
     {# Actions — always visible #}
     <td>
-        {% if rec.user_id > 1 %}
+        {# only accounts within the editor's rights ceiling (the endpoints refuse the others anyway) #}
+        {% if rec.manageable|default(false) %}
             <a href="{{ ADMIN_URL }}/users/index.php?user_id={{ IDKEY }}&activation={% if rec.active %}0{% else %}1{% endif %}"
                hx-get="{{ ADMIN_URL }}/users/action.php?do=toggle&user_id={{ IDKEY }}"
                hx-target="#uid_{{ rec.user_id }}"

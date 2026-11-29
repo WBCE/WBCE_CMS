@@ -25,15 +25,17 @@ if (!defined('WB_PATH')) {
     require_once $configPath;
 }
 
-require_once WB_PATH . '/framework/class.admin.php';
-$admin = new Admin('Pages', 'pages_modify', false, false);
+// Backend editor with page rights plus the form token (auth.php)
+require_once __DIR__ . '/auth.php';
+$admin = tinymce_wbce_editor_admin(true);
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
-
-if (!$admin->is_authenticated()) {
+// A pasted image becomes a file in the media library: same right as uploading
+// there (the editor shows the message, the pasted image is not inserted).
+if (!$admin->get_permission('media_upload')) {
     http_response_code(403);
-    exit(json_encode(['error' => 'auth']));
+    exit(json_encode(['error' => $GLOBALS['MESSAGE']['ADMIN_INSUFFICIENT_PRIVELLIGES'] ?? 'No permission to upload media']));
 }
 
 require_once __DIR__ . '/presets.php';
@@ -74,6 +76,11 @@ $ext = $allowed[$mime];
 
 // Target folder: MEDIA[/home_folder]/paste_folder
 $home   = trim((string) $admin->get_home_folder(), '/');   // '' when no home folder
+if ($home !== '' && UserManager::homeFolderPath($home) === null) {
+    // a home folder that leads out of the media directory: no upload at all
+    http_response_code(403);
+    exit(json_encode(['error' => 'home_folder']));
+}
 $folder = $settings['folder'];                             // already sanitized
 $relDir = '/' . ($home !== '' ? $home . '/' : '') . $folder;
 $absDir = WB_PATH . MEDIA_DIRECTORY . $relDir;

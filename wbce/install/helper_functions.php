@@ -61,10 +61,33 @@ function set_error($message, $field_name = '', $now = false)
 
         // There was a request for immediate redirect
         if ($now === true) {
-            header('Location: index.php?sessions_checked=true');
-            exit;
+            back_to_form();
         }
     }
+}
+
+/**
+ * Back to the form with the messages collected by set_error().
+ *
+ * The streaming installer (install_stream.js sends _stream=1) gets them as
+ * log lines instead: fetch() would follow a redirect and pour the whole form
+ * page into the progress log. The installer's UI language travels as _lang,
+ * so the form comes back in the language it was filled in.
+ */
+function back_to_form(): never
+{
+    if (($_POST['_stream'] ?? '') === '1') {
+        if (!headers_sent()) {
+            header('Content-Type: text/html; charset=utf-8');
+        }
+        foreach ($_SESSION['message'] ?? [] as $msg) {
+            log_err((string) $msg);
+        }
+        exit;
+    }
+    $lang = strtoupper(preg_replace('/[^a-zA-Z]/', '', (string) ($_POST['_lang'] ?? '')));
+    header('Location: index.php?sessions_checked=true' . ($lang !== '' ? '&lang=' . $lang : ''));
+    exit;
 }
 
 // Copy values entered into session so user doesn't have to re-enter everything

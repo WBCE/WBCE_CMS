@@ -295,6 +295,8 @@
   function val(id)     { var e = document.getElementById(id); return e ? e.value : ''; }
   function checked(id) { var e = document.getElementById(id); return !!(e && e.checked); }
   function post(u, fd) {
+    // form token (tool.php) — every saving action is refused without it
+    if (window.TINYMCE_WBCE_FTAN) { fd.set(TINYMCE_WBCE_FTAN[0], TINYMCE_WBCE_FTAN[1]); }
     return fetch(u, { method: 'POST', body: fd, credentials: 'same-origin' })
       .then(function (r) { return r.json().catch(function () { return null; }); })
       .catch(function () { return null; });

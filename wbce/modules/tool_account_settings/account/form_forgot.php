@@ -21,15 +21,8 @@ $sEmail    = '';
 if(isset($_POST['email']) && $_POST['email'] != "" ) {
     $sEmail = strip_tags($oAccounts->get_post('email'));
     
-    if(isset($_POST['captcha']) AND $_POST['captcha'] != ''){
-        $ccheck = time(); $ccheck1 = time();
-        if(isset($_SESSION['captchaaccountforgot'])) $ccheck1 = $_SESSION['captchaaccountforgot'];
-        if(isset($_SESSION['captcha'])) $ccheck = $_SESSION['captcha'];
-        if($_POST['captcha'] != $ccheck && $_POST['captcha'] != $ccheck1) {
-            $oMsgBox->error($MESSAGE['MOD_FORM_INCORRECT_CAPTCHA']);
-            $sEmail = '';
-        }
-    } else {
+    // ALTCHA proof-of-work (math captcha without HTTPS) + ASP honeypot
+    if (!Captcha::verify($_POST['captcha'] ?? '', 'accountforgot')) {
         $oMsgBox->error($MESSAGE['MOD_FORM_INCORRECT_CAPTCHA']);
         $sEmail = '';
     }
@@ -51,8 +44,12 @@ if(isset($_POST['email']) && $_POST['email'] != "" ) {
                     $iUserID = (int) $aUser['user_id'];
                     // Get the id, username, email, and last_reset from the above db query
 
+                    if (!(new PermissionManager())->mayEditOwnData($iUserID)) {
+                        // account managed by the administrator (no "Preferences → Modify")
+                        $oMsgBox->error($MESSAGE['FORGOT_PASS_LOCKED']);
+                        $sEmail = '';
                     // Check if the password has been reset in the last 2 hours
-                    if( ( time() - intval($aUser['last_reset']) ) < (2 * 3600) ) {
+                    } elseif( ( time() - intval($aUser['last_reset']) ) < (2 * 3600) ) {
                         // Tell the user that their password cannot be reset more than once per hour
                         $oMsgBox->error($MESSAGE['FORGOT_PASS_ALREADY_RESET']);
                     } else {

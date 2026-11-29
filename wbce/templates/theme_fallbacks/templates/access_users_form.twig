@@ -20,6 +20,7 @@
           hx-indicator="#form-save-indicator">
         {{ FTAN }}
         <input type="hidden" name="user_id" value="{{ user.user_id|default(0) }}" />
+        {% if USER_KEY|default('') %}<input type="hidden" name="user_key" value="{{ USER_KEY }}" />{% endif %}
         <div class="cp-settings">
             <div class="cp-toggle-section">
 
@@ -166,7 +167,9 @@
                                 <select name="timezone" id="timezone">
                                     <option value="-20" disabled>{{ L_('TEXT:PLEASE_SELECT') }}&mldr;</option>
                                     {% for rec in TIME_ZONES %}
-                                        <option value="{{ rec.VALUE }}"{% if rec.VALUE == (user.timezone|default(0)) / 60 / 60 %} selected{% endif %}{% if rec.SELECTED == true %} selected{% endif %}>{{ rec.NAME }}</option>
+                                        {% if rec.GROUP_START is defined %}<optgroup label="{{ rec.GROUP_START|e }}">{% endif %}
+                                        <option value="{{ rec.VALUE|e }}"{% if rec.KEYWORDS ?? '' %} data-keywords="{{ rec.KEYWORDS|e }}"{% endif %}{% if rec.SELECTED %} selected{% endif %}>{{ rec.NAME|e }}</option>
+                                        {% if rec.GROUP_END ?? false %}</optgroup>{% endif %}
                                     {% endfor %}
                                 </select>
                             </div>
@@ -179,7 +182,9 @@
                             <label class="cp-setting-name">{{ L_('TEXT:HOME_FOLDER') }}</label>
                             <div class="cp-setting-value">
                                 <select name="home_folder" id="home_folder">
+                                    {% if home_folder_none %}
                                     <option value="">{{ L_('TEXT:NONE') }}</option>
+                                    {% endif %}
                                     <option value="" disabled data-prefix="/">{{ constant('MEDIA_DIRECTORY') }}{% if home_folders is empty %} (The 📁 /media directory is empty){% endif %}</option>
                                    {% for folder in home_folders %}
                                         <option value="{{ folder.dir }}"

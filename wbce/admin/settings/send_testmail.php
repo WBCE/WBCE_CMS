@@ -4,57 +4,40 @@
  * Way Better Content Editing.
  * Visit https://wbce.org to learn more and to join the community.
  *
- * @copyright Ryan Djurovich (2004-2009)
- * @copyright WebsiteBaker Org. e.V. (2009-2015)
  * @copyright WBCE Project (2015-)
  * @license GNU GPL2 (or any later version)
  */
 
-// prevent this file from being accessed directly in the browser (would set all entries in DB settings table to '')
-#if (!isset($_POST['default_language']) || $_POST['default_language'] == '') {
-#    die(header('Location: index.php'));
-#}
+/**
+ * Send a test mail to the stored server address — fetch endpoint, answers
+ * JSON {ok, message}. Uses the STORED mail settings; settings.js saves
+ * pending changes first.
+ *
+ * @since 1.7.0
+ */
 
-// Find out if the user was view advanced options or not
-$advanced = (isset($_POST['advanced']) && $_POST['advanced'] == 'yes') ? '?advanced=yes' : '';
-
-// Print admin header
 require '../../config.php';
-require_once WB_PATH . '/framework/class.admin.php';
 
-// suppress to print the header, so no new FTAN will be set
-if ($advanced == '') {
-    $admin = new admin('Settings', 'settings_basic', false);
+$admin = new Admin('Settings', 'settings_basic', false);
+
+$ok = false;
+if ($_SERVER['REQUEST_METHOD'] !== 'POST'
+    || $admin->checkIDKEY('settings_token', '', 'POST', true, 'settings') !== 'settings') {
+    // a POST with an unknown key: the page outlived its token
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') BackendAjax::denyIfAjax(BackendAjax::TOKEN_EXPIRED);
+    $message = L_('MESSAGE:GENERIC_SECURITY_ACCESS');
 } else {
-    $admin = new admin('Settings', 'settings_advanced', false);
+    $ok = (new Accounts())->sendEmail(SERVER_EMAIL, [
+        'LOGIN_WEBSITE_TITLE'         => WEBSITE_TITLE,
+        'WBMAILER_DEFAULT_SENDERNAME' => WBMAILER_DEFAULT_SENDERNAME,
+        'SERVER_EMAIL'                => SERVER_EMAIL,
+        'WB_URL'                      => WB_URL,
+        'DATE'                        => (new DateTimeImmutable('now', new DateTimeZone(DEFAULT_TIMEZONE_NAME)))->format('d-m-Y'),
+        'TIME'                        => (new DateTimeImmutable('now', new DateTimeZone(DEFAULT_TIMEZONE_NAME)))->format('H:i:s'),
+    ], 'testmail') == true;
+    $message = sprintf(L_($ok ? 'MESSAGE:TESTMAIL_SUCCESS' : 'MESSAGE:TESTMAIL_FAILURE'), SERVER_EMAIL);
 }
 
-// Create a javascript back link
-$js_back = ADMIN_URL . '/settings/index.php' . $advanced . '#sendtestmail';
-if (!$admin->checkFTAN()) {
-    $admin->print_header();
-    $admin->print_error($MESSAGE['GENERIC_SECURITY_ACCESS'], $js_back);
-}
-
-// Let's prepare and send the test mail
-$oAccounts = new Accounts();
-$sEmailTemplateName = 'testmail';
-$sEmailSubject = '';
-$aTokenReplace = array(
-    'LOGIN_WEBSITE_TITLE' => WEBSITE_TITLE,
-    'WBMAILER_DEFAULT_SENDERNAME' => WBMAILER_DEFAULT_SENDERNAME,
-    'SERVER_EMAIL' => SERVER_EMAIL,
-    'WB_URL' => WB_URL,
-    'DATE' => date("d-m-Y", time() + DEFAULT_TIMEZONE),
-    'TIME' => date("H:i:s", time() + DEFAULT_TIMEZONE),
-);
-
-// After check print the header
-$admin->print_header();
-
-if ($oAccounts->sendEmail(SERVER_EMAIL, $aTokenReplace, $sEmailTemplateName) == true) {
-    $admin->print_success(sprintf($MESSAGE['TESTMAIL_SUCCESS'], SERVER_EMAIL), $js_back);
-} else {
-    $admin->print_error(sprintf($MESSAGE['TESTMAIL_FAILURE'], SERVER_EMAIL), $js_back);
-}
-$admin->print_footer();
+http_response_code($ok ? 200 : 422);
+header('Content-Type: application/json; charset=utf-8');
+echo json_encode(['ok' => $ok, 'message' => $message]);

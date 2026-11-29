@@ -45,6 +45,66 @@ class UserManager
     }
 
     /**
+     * Whether the account belongs to the administrators group (as primary
+     * group or as one of its additional groups).
+     */
+    public function isAdminAccount(int $userId): bool
+    {
+        $row = $this->db->fetchRow(
+            "SELECT `group_id`, `groups_id` FROM `{TP}users` WHERE `user_id` = ?",
+            [$userId]
+        );
+        if ($row === null) {
+            return false;
+        }
+        $groups = array_map('intval', explode(',', $row['group_id'] . ',' . $row['groups_id']));
+        return in_array(GroupManager::ADMIN_GROUP_ID, $groups, true);
+    }
+
+    /**
+     * Whether $admin may change the account at all — edit, (de)activate,
+     * delete. User 1 is never changed here. A non-admin only manages
+     * accounts whose rights lie within his own (rights ceiling, see
+     * PermissionManager::ceilingOf()): otherwise he could reset the password
+     * of an account that may do more than he may — an administrator or,
+     * say, a webmaster who installs modules — and take it over.
+     */
+    public function mayManageUser(Admin $admin, int $userId): bool
+    {
+        if ($userId <= self::SUPERADMIN_ID) {
+            return false;
+        }
+        if ($admin->isAdmin()) {
+            return true;
+        }
+        $perms = new PermissionManager();
+        return !$this->isAdminAccount($userId)
+            && $perms->isWithin($perms->rightsOfUser($userId), $perms->ceilingOf($admin));
+    }
+
+    /**
+     * Whether $admin may save this group list for an account: only
+     * administrators grant the administrators group, and a non-admin only
+     * groups whose rights together lie within his own (a subset of his own
+     * groups' rights is fine). Taking groups away is covered by
+     * mayManageUser().
+     *
+     * @param  int[] $groupIds  in the order they are stored
+     */
+    public function mayAssignGroups(Admin $admin, array $groupIds): bool
+    {
+        if ($admin->isAdmin()) {
+            return true;
+        }
+        $groupIds = array_map('intval', $groupIds);
+        if (in_array(GroupManager::ADMIN_GROUP_ID, $groupIds, true)) {
+            return false;
+        }
+        $perms = new PermissionManager();
+        return $perms->isWithin($perms->rightsOfGroups($groupIds), $perms->ceilingOf($admin));
+    }
+
+    /**
      * Load a single user with their group names.
      *
      * Returns the user row plus a 'groups' sub-array [group_id => group_name].
@@ -386,15 +446,18 @@ class UserManager
      *
      * Used to render group checkboxes in the modify/add user form.
      *
-     * @param  int    $userId        Load assigned groups from DB for this user (0 = none)
-     * @param  array  $preselected   Override: group IDs to mark as active (e.g. from POST on error)
-     * @param  bool   $showAdminGroup  Whether to include group_id=1
+     * @param  int         $userId          Load assigned groups from DB for this user (0 = none)
+     * @param  array       $preselected     Override: group IDs to mark as active (e.g. from POST on error)
+     * @param  bool        $showAdminGroup  Whether to include group_id=1
+     * @param  array|null  $ceiling         PermissionManager::ceilingOf() the editor: only groups
+     *                                      within it are offered; null = all
      * @return array  Keyed by group_id: [id, name, active => bool]
      */
     public function getGroupsForForm(
-        int   $userId = 0,
-        array $preselected = [],
-        bool  $showAdminGroup = false
+        int    $userId = 0,
+        array  $preselected = [],
+        bool   $showAdminGroup = false,
+        ?array $ceiling = null
     ): array {
         // Determine which groups are assigned
         $assigned = $preselected;
@@ -425,13 +488,74 @@ class UserManager
         $sql .= " ORDER BY `name`";
         $rows = $this->db->fetchAll($sql, $params);
 
+        $perms  = ($ceiling !== null) ? new PermissionManager() : null;
         $groups = [];
         foreach ($rows as $rec) {
+            if ($perms !== null && !$perms->isWithin($perms->rightsOfGroups([(int) $rec['id']]), $ceiling)) {
+                continue;
+            }
             $rec['active'] = in_array((int) $rec['id'], $assigned, true);
             $groups[$rec['id']] = $rec;
         }
 
         return $groups;
+    }
+
+    /**
+     * The absolute path of a home folder as stored in {TP}users.home_folder
+     * (e.g. '/team/anna'), or null if it is not an existing directory inside
+     * the media directory. '' (no home folder = the whole media directory)
+     * is not a home folder path; callers handle it themselves.
+     *
+     * Everything that builds a path from the stored value (elFinder root,
+     * TinyMCE paste upload) goes through this, so a value like '/../' never
+     * leads out of the media directory — not even one stored earlier.
+     */
+    public static function homeFolderPath(string $folder): ?string
+    {
+        $media = realpath(WB_PATH . MEDIA_DIRECTORY);
+        if (trim($folder, '/\\') === '' || $media === false) {
+            return null;
+        }
+        $path = realpath($media . '/' . ltrim($folder, '/\\'));
+        if ($path === false || !is_dir($path)) {
+            return null;
+        }
+        $media = rtrim(str_replace('\\', '/', $media), '/');
+        $path  = str_replace('\\', '/', $path);
+        return str_starts_with($path, $media . '/') ? $path : null;
+    }
+
+    /**
+     * Whether $admin may store $folder as a user's home folder. $current is
+     * the value stored now, null for a new account; keeping a stored value
+     * is always allowed — a new account has none to keep. '' means no home
+     * folder (the whole media directory); anything else must be an existing
+     * directory inside the media directory.
+     *
+     * A non-admin who has a home folder himself only hands out that folder
+     * or one below it — not '' and not a folder beside it (rights ceiling,
+     * applied to the media area). Interim rule — the rights system is
+     * rebuilt from scratch in WBCE 2.x.
+     */
+    public function mayStoreHomeFolder(Admin $admin, string $folder, ?string $current = null): bool
+    {
+        if ($current !== null && $folder === $current) {
+            return true;
+        }
+        if ($folder !== '' && self::homeFolderPath($folder) === null) {
+            return false;
+        }
+        $own = $admin->isAdmin() ? '' : (string) $admin->get_home_folder();
+        if ($own === '') {
+            return true;
+        }
+        $ownPath = self::homeFolderPath($own);
+        if ($ownPath === null || $folder === '') {
+            return false;
+        }
+        $path = self::homeFolderPath($folder);
+        return $path === $ownPath || str_starts_with($path, $ownPath . '/');
     }
 
     /**

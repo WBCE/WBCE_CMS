@@ -24,16 +24,12 @@ if (!defined('WB_PATH')) {
     require_once $configPath;
 }
 
-require_once WB_PATH . '/framework/class.admin.php';
-$admin = new Admin('Pages', 'pages_modify', false, false);
+// Backend editor with page rights only (auth.php)
+require_once __DIR__ . '/auth.php';
+$admin = tinymce_wbce_editor_admin();
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
-
-if (!$admin->is_authenticated()) {
-    http_response_code(403);
-    exit(json_encode(['error' => 'auth']));
-}
 
 require_once __DIR__ . '/presets.php';
 

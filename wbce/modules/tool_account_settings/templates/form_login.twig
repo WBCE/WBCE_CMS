@@ -1,4 +1,6 @@
 {{ insertCssFile( CURRENT_DIR ~ '/forms.css') }}
+{# MESSAGE_BOX is Alerts markup; its styles, as _alerts.inc.twig loads them in the backend #}
+{{ insertCssFile(WB_URL ~ '/templates/theme_fallbacks/css/cp_alerts.css') }}
 
 <h2>{{ L_('MENU:LOGIN') }}</h2>
 <br />
@@ -24,6 +26,13 @@
             </div>
         </div>
 
+        {% if CAPTCHA %}
+        <div class="formRow">
+            <div class="settingName">{{ L_('TEXT:CAPTCHA') }}</div>
+            <div class="settingValue">{{ CAPTCHA|raw }}</div>
+        </div>
+        {% endif %}
+
         <div class="buttonsRow">
             <button type="submit" name="submit" class="button pos-right">{{ L_('TEXT:LOGIN') }}</button>
         </div>
@@ -31,7 +40,7 @@
 </form>
 <p><a href="{{ constant('FORGOT_URL') }}">{{ L_('TEXT:FORGOTTEN_DETAILS') }}</a> 
 {% if constant("FRONTEND_SIGNUP") %}
-   | <a href="{{ constant('SIGNUP_URL') }}">{{ L_('TEXT:SIGNUP') }}</a>
+   | <a href="{{ SIGNUP_LINK|default(constant('SIGNUP_URL')) }}">{{ L_('TEXT:SIGNUP') }}</a>
 {% endif %}
 </p>
 <script type="text/javascript">

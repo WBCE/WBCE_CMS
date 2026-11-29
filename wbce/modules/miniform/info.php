@@ -8,9 +8,35 @@
  * @license         http://www.gnu.org/licenses/gpl.html
  * @platform        WebsiteBaker 2.8.x / WBCE CMS 1.x
  * @requirements    PHP 8.0 and higher
- * @version         0.24.1
- * @lastmodified    August 8, 2026
+ * @version         0.24.7
+ * @lastmodified    November 27, 2026
  *
+ * v0.24.7 - the mail server's TLS certificate is verified again: miniform no
+ *           longer switches the check off for every form mail; the core
+ *           Mailer settings apply                                     (Stefanek)
+ * v0.24.6 - visitor input is written into the page with its droplet brackets
+ *           encoded (form refill, {PREVIOUS}, file name in errors, stored
+ *           messages in the backend), so [[...]] sent by a visitor never runs
+ *           a droplet; reported by Fernando via Rik van Loenhout   (Stefanek)
+ * v0.24.5 - captcha checked with Captcha::verify() (ALTCHA proof-of-work)
+ *           instead of comparing the session token, which the page published;
+ *           reported by Rik van Loenhout                              (Stefanek)
+ * v0.24.4 - messages of anonymous visitors are stored again (user_id NULL
+ *           was refused by the NOT NULL column; reported by Rik van
+ *           Loenhout); no curl_close() any more (no effect since PHP 8.0,
+ *           deprecated in 8.5; reported by Florian Meerwinck)         (Stefanek)
+ * v0.24.3 - "Manage template": the IDKEY moved to its own parameter
+ *           section_key (purpose 'section'); in section_id it was turned into
+ *           a section number by modules/admin.php whenever it began with a
+ *           digit, and the link failed. view.php initialises $fields
+ *           before use ("Undefined variable $fields" warning on submit).
+ *           Both reported by Rik van Loenhout.
+ * v0.24.2 - security: submissions readable/deletable only by users with admin
+ *           rights on the form's page (AJAX load/delete, AdminTool list);
+ *           FTAN on settings save and AJAX delete, GET delete removed,
+ *           IDKEY for the new_frontend.css link; template names validated;
+ *           unserialize() without classes. Special thanks to Rik van Loenhout 
+ *           for his findings and an extensive report                           (Stefanek)
  * v0.24.1 - multi-driver SQL corrections (MySQL/SQLite) as preparation for
  *           experimental SQLite readiness                                      (Stefanek)
  * v0.24.0 - finish PDO migration (parameterized queries + PDO API)
@@ -39,7 +65,7 @@
 $module_directory   = 'miniform';
 $module_name        = 'MiniForm WBCE CMS Edition';
 $module_function    = 'page';
-$module_version     = '0.24.1';
+$module_version     = '0.24.7';
 $module_platform    = '1.7.0';
 $module_author      = 'Ruud / Dev4me';
 $module_license     = 'GNU General Public License';

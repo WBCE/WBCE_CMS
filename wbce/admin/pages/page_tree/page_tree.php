@@ -21,7 +21,7 @@ if (!defined('WB_PATH')) {
  * do the DB query to grab for all pages first
  */
 
-$pages = $database->query("SELECT *	FROM `" . TABLE_PREFIX . "pages` ORDER BY position ASC");
+$pages = $database->query("SELECT * FROM `{TP}pages` ORDER BY `position` ASC");
 $number_all_pages = $pages->numRows();
 
 $refs = array();
@@ -108,7 +108,11 @@ function draw_pagetree($pages_list)
         $canManageSections = (MANAGE_SECTIONS == 'enabled' && $admin->get_permission('pages_modify') == true && $can_modify == true) ? true : false;
         // query publ_start / publ_end
         if ($canManageSections == true) {
-            if ($query_sections = $database->query('SELECT `publ_start`, `publ_end`,`module` FROM `' . TABLE_PREFIX . 'sections` WHERE `page_id` = ' . $p['page_id'])) {
+            $query_sections = $database->query(
+                'SELECT `publ_start`, `publ_end`, `module` FROM `{TP}sections` WHERE `page_id` = ?',
+                [$p['page_id']]
+            );
+            if (!$database->hasError()) {
                 $sectionICON = "noclock_16.png";
                 $sectionsURL = '../pages/sections.php?page_id=' . $p['page_id'];
                 $menu_link = false;
@@ -181,7 +185,11 @@ function draw_pagetree($pages_list)
                         <td width="20"><?php
                             if ($canModifyPage) :
                                 // check if we should show the wysiwyg_copy-icon
-                                if ($len = $database->get_one("SELECT MAX(LENGTH(working_content)) FROM `" . TABLE_PREFIX . "mod_wysiwyg` WHERE `page_id` = '{$p['page_id']}' ")):
+                                $len = $database->fetchValue(
+                                    "SELECT MAX(LENGTH(`working_content`)) FROM `{TP}mod_wysiwyg` WHERE `page_id` = ?",
+                                    [$p['page_id']]
+                                );
+                                if ($len):
                                     if ($len != null && $len != 0): ?>
                                         <a href="../pages/modify.php?page_id={PAGE_ID}&status=workingcopy"
                                            title="<?php echo "Working-Copy"; ?>">
@@ -260,14 +268,14 @@ function draw_pagetree($pages_list)
                     </td>
                     <td class="list_actions">&nbsp;
                         <?php if ($canMoveUP) : ?>
-                            <a href="../pages/move_up.php?page_id={PAGE_ID}"
+                            <a href="../pages/move_up.php?page_id={PAGE_ID}&amp;movekey=<?php echo $admin->pagesMoveKey(); ?>"
                                title="<?php echo $TEXT['MOVE_UP']; ?>"><img src="{THEME_ICONS}/up_16.png" border="0"
                                                                             alt="/\"/></a>
                         <?php endif; //$canMoveUP?>
                     </td>
                     <td class="list_actions">
                         <?php if ($canMoveDOWN) : ?>
-                            <a href="../pages/move_down.php?page_id={PAGE_ID}"
+                            <a href="../pages/move_down.php?page_id={PAGE_ID}&amp;movekey=<?php echo $admin->pagesMoveKey(); ?>"
                                title="<?php echo $TEXT['MOVE_DOWN']; ?>"><img src="{THEME_ICONS}/down_16.png" border="0"
                                                                               alt="\/"/></a>
                         <?php endif; //$canMoveDOWN?>
@@ -353,19 +361,18 @@ function draw_pagetree($pages_list)
         }
 
         if (isset($use_dragdrop_switch) && $use_dragdrop_switch == true) {
-            $query_order_pages = "SELECT `value` FROM `" . TABLE_PREFIX . "mod_jsadmin` WHERE `name` = 'mod_jsadmin_ajax_order_pages'";
-            $set_dd = $database->get_one($query_order_pages);
-            if ($set_dd == 0) {
-                $set_dd = 1;
-                $TXT_ENABLE = $TEXT['DISABLED'];
-            } elseif ($set_dd == 1) {
-                $set_dd = 0;
-                $TXT_ENABLE = $TEXT['ACTIVE'];
-            } ?>
+            $bDragDrop = $database->fetchValue(
+                "SELECT `value` FROM `{TP}mod_jsadmin` WHERE `name` = ?",
+                ['mod_jsadmin_ajax_order_pages']
+            ) == 1;
+            $TXT_ENABLE = $bDragDrop ? $TEXT['ACTIVE'] : $TEXT['DISABLED'];
+            // the link carries the new state as an IDKEY, see activate_dragdrop.php
+            $sDragDropUrl = ADMIN_URL . '/pages/page_tree/activate_dragdrop.php?dd='
+                . $admin->getIDKEY($bDragDrop ? 'off' : 'on', 'pages_dragdrop'); ?>
 
             <span style="float:right;">
 	<button style="width:140px;" title="Drag&amp;Drop"
-            onclick="javascript:window.location='<?php echo(ADMIN_URL); ?>/pages/page_tree/activate_dragdrop.php?<?php echo '&dd=' . $set_dd; ?>';">
+            onclick="window.location='<?php echo h($sDragDropUrl); ?>';">
 		<img src="{THEME_ICONS}/drag.gif" alt="" border="0"/> <?php echo $TXT_ENABLE; ?>
 	</button>
 </span>

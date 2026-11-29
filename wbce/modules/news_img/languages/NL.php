@@ -30,9 +30,9 @@ $MOD_NEWS_IMG['ASSIGN_TAGS'] = "Tags toewijzen";
 $MOD_NEWS_IMG['CONTINUE'] = "Volgende";
 $MOD_NEWS_IMG['CLEAR_PUBLISHED_UNTIL'] = "duidelijke vervaldatum";
 $MOD_NEWS_IMG['CLEAR_PUBLISHED_WHEN'] = "publicatiedatum opnieuw instellen";
-$MOD_NEWS_IMG['COPY'] = "kopi&euml;ren";
+$MOD_NEWS_IMG['COPY'] = "kopiëren";
 $MOD_NEWS_IMG['COPY_WITH_TAGS'] = 'kopie (incl. tags)'; 
-$MOD_NEWS_IMG['COPY_POST'] = 'Post kopi&euml;ren';
+$MOD_NEWS_IMG['COPY_POST'] = 'Post kopiëren';
 $MOD_NEWS_IMG['CURRENT_SECTION'] = 'Huidige sectie'; 
 $MOD_NEWS_IMG['DEACTIVATE'] = "deactiveren";
 $MOD_NEWS_IMG['DEACTIVATE_POST'] = "deactiveren bericht";
@@ -109,7 +109,7 @@ $MOD_NEWS_IMG['THUMB_SIZE'] = 'Thumbnail grootte';
 // Uploader
 $MOD_NEWS_IMG['DRAG_N_DROP_HERE'] = 'Drag &amp; zet hier bestanden neer';
 $MOD_NEWS_IMG['CLICK_TO_ADD'] = 'Klik om bestanden toe te voegen';
-$MOD_NEWS_IMG['NO_FILES_UPLOADED'] = 'Geen bestanden ge&uuml;pload.';
+$MOD_NEWS_IMG['NO_FILES_UPLOADED'] = 'Geen bestanden geüpload.';
 $MOD_NEWS_IMG['COMPLETE_MESSAGE'] = 'Sla je wijzigingen op om de upload in de galerij te tonen';
 
 // Variabelen voor de frontend

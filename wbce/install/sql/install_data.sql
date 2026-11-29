@@ -2,7 +2,7 @@ SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 --
 -- `groups`
 INSERT INTO `{TP}groups` (`group_id`, `name`, `system_permissions`, `module_permissions`, `template_permissions`) VALUES
-(1, 'Administrators', 'pages,pages_view,pages_add,pages_add_l0,pages_settings,pages_modify,pages_intro,pages_delete,media,media_view,media_upload,media_rename,media_delete,media_create,addons,modules,modules_view,modules_install,modules_uninstall,templates,templates_view,templates_install,templates_uninstall,languages,languages_view,languages_install,languages_uninstall,settings,settings_basic,settings_advanced,access,users,users_view,users_add,users_modify,users_delete,groups,groups_view,groups_add,groups_modify,groups_delete,admintools', '', '');
+(1, 'Administrators', 'pages,pages_view,pages_add,pages_add_l0,pages_settings,pages_modify,pages_intro,pages_delete,media,media_view,media_upload,media_rename,media_delete,media_create,addons,modules,modules_view,modules_install,modules_uninstall,templates,templates_view,templates_install,templates_uninstall,languages,languages_view,languages_install,languages_uninstall,settings,settings_basic,settings_advanced,access,users,users_view,users_add,users_modify,users_delete,groups,groups_view,groups_add,groups_modify,groups_delete,admintools,preferences,preferences_settings', '', '');
 --
 -- `search`
 INSERT INTO `{TP}search` (`search_id`, `name`, `value`, `extra`) VALUES
@@ -36,7 +36,7 @@ INSERT INTO `{TP}settings` (`setting_id`, `name`, `value`) VALUES
 (10, 'redirect_timer', '500'),
 (11, 'home_folders', 'true'),
 (12, 'warn_page_leave', '1'),
-(13, 'default_template', 'whiteboard'),
+(13, 'default_template', 'eiziben'),
 (14, 'default_theme', 'wbce_flat_theme'),
 (15, 'default_charset', 'utf-8'),
 (16, 'multiple_menus', 'true'),
@@ -45,7 +45,7 @@ INSERT INTO `{TP}settings` (`setting_id`, `name`, `value`) VALUES
 (19, 'page_trash', 'inline'),
 (20, 'homepage_redirection', 'false'),
 (21, 'page_languages', 'false'),
-(22, 'wysiwyg_editor', 'ckeditor'),
+(22, 'wysiwyg_editor', 'tinymce_wbce'),
 (23, 'manage_sections', 'true'),
 (24, 'section_blocks', 'true'),
 (25, 'smart_login', 'true'),
@@ -65,5 +65,4 @@ INSERT INTO `{TP}settings` (`setting_id`, `name`, `value`) VALUES
 (39, 'wbmailer_smtp_password', ''),
 (40, 'wbmailer_smtp_secure', ''),
 (41, 'wbmailer_smtp_port', ''),
-(42, 'fingerprint_with_ip_octets', '0'),
 (43, 'mediasettings', '');

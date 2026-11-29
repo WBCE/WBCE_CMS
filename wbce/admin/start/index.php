@@ -66,6 +66,9 @@ $template->set_var(
 );
 
 // Insert permission values into the template object
+if (!$admin->mayEditOwnData()) {
+    $template->set_var('DISPLAY_PREFERENCES', 'display:none;');
+}
 if ($admin->get_permission('pages') != true) {
     $template->set_var('DISPLAY_PAGES', 'display:none;');
 }
@@ -96,39 +99,54 @@ if (!defined('KEEP_INSTALL_DIR') || !KEEP_INSTALL_DIR) {
 }
 
 if ($admin->get_group_id() == 1) {
+    // one note from this chain (the first that applies) ...
+    $sWarning = '';
     if (file_exists(WB_PATH . '/install/')) {
-        $template->set_var('DISPLAY_WARNING', 'display:block');
-        $msg = $MESSAGE['START_INSTALL_DIR_EXISTS'];
-        if(defined('KEEP_INSTALL_DIR') && KEEP_INSTALL_DIR){
-            $msg = 'Constant KEEP_INSTALL_DIR is set to guard /install directory.';            
+        $sWarning = $MESSAGE['START_INSTALL_DIR_EXISTS'];
+        if (defined('KEEP_INSTALL_DIR') && KEEP_INSTALL_DIR) {
+            $sWarning = 'Constant KEEP_INSTALL_DIR is set to guard /install directory.';
         }
-        $template->set_var('WARNING', $msg);
     } elseif (file_exists(WB_PATH . '/modules/SimpleCommandDispatcher.inc.php')) {
-        $template->set_var('DISPLAY_WARNING', 'display:block;');
-        $template->set_var('WARNING', $MESSAGE['START_WBCE_NOT_CLEAN']);
-	} elseif (substr(WB_URL,-1)=="/") {
-		$template->set_var('DISPLAY_WARNING', 'display:block;');
-        $template->set_var('WARNING', $MESSAGE['START_WB_URL_SLASH']);	
-    } else {
-        $template->set_var('DISPLAY_WARNING', 'display:none;');
+        $sWarning = $MESSAGE['START_WBCE_NOT_CLEAN'];
+    } elseif (substr(WB_URL, -1) == "/") {
+        $sWarning = $MESSAGE['START_WB_URL_SLASH'];
     }
+    // ... plus, independent of it, an exposed var/ (logs, backups, caches
+    // readable over HTTP because the web server ignores var/.htaccess):
+    // a security problem must not hide behind one of the notes above
+    if (varDirectoryExposure() === true) {
+        $sWarning .= ($sWarning !== '' ? '<hr>' : '') . varExposureHint();
+    }
+    // ... and a newer WBCE release on GitHub
+    if (($sUpdateHint = wbceUpdateHint()) !== '') {
+        $sWarning .= ($sWarning !== '' ? '<hr>' : '') . $sUpdateHint;
+    }
+    // installed addons with a known problem or a recommended update
+    // (admin/interface/update_functions.php): one box each, coloured by level,
+    // below the warning box — inside it in a theme whose start.htt has no
+    // {MODULE_ADVISORIES} yet
+    // (recommendations can be hidden for good: advisory_dismiss.php)
+    $aAdvisories = wbceAdvisories(false, true);
+    $sAdvisories = wbceAdvisoryBoxesHtml($aAdvisories, '', [
+        'url'    => ADMIN_URL . '/start/advisory_dismiss.php',
+        'ftan'   => $admin->getFTAN(),
+        'hidden' => count(array_filter(array_column($aAdvisories, 'dismissed'))),
+    ]);
+    if ($sAdvisories !== '') {
+        I::insertJsFile(ADMIN_URL . '/start/advisories.js', 'BODY BTM-');
+    }
+    if (strpos((string) file_get_contents($admin->correct_theme_source('start.htt')), '{MODULE_ADVISORIES}') === false) {
+        $sWarning   .= ($sWarning !== '' && $sAdvisories !== '' ? '<hr>' : '') . $sAdvisories;
+        $sAdvisories = '';
+    }
+    $template->set_var('DISPLAY_WARNING', $sWarning !== '' ? 'display:block;' : 'display:none;');
+    $template->set_var('WARNING', $sWarning);
+    $template->set_var('DISPLAY_ADVISORIES', $sAdvisories !== '' ? 'display:block;' : 'display:none;');
+    $template->set_var('MODULE_ADVISORIES', $sAdvisories);
 } else {
     $template->set_var('DISPLAY_WARNING', 'display:none;');
-}
-
-$wbce_latest_release ='';
-
-if (function_exists('curl_version') && (!defined('SHOW_UPDATE_INFO') || SHOW_UPDATE_INFO != false)) {
-    include WB_PATH . '/include/GitHubApiClient/GitHubApiClient.php';
-    $gitHubApiClient = new \Neoflow\GitHubApiClient('Neoflow');
-    $response = $gitHubApiClient->get('/repos/WBCE/WBCE_CMS/releases/latest');
-    if ($response['header']['http_code'] === 200) {
-        $wbce_latest_release = $response['content']['tag_name'];
-        if ($wbce_latest_release > NEW_WBCE_VERSION) {
-            echo $TEXT['OLDWBCE'];
-            echo '<b style="color:red">' . $wbce_latest_release . '</b><br>';
-        }
-    }
+    $template->set_var('DISPLAY_ADVISORIES', 'display:none;');
+    $template->set_var('MODULE_ADVISORIES', '');
 }
 
 // Insert "Add-ons" section overview (pretty complex compared to normal)
@@ -194,3 +212,63 @@ $template->pparse('output', 'page');
 
 // Print admin footer
 $admin->print_footer();
+
+/**
+ * Hint for the start page when the latest WBCE release on GitHub is newer
+ * than this installation; '' when there is none, SHOW_UPDATE_INFO is false
+ * or GitHub could not be asked. The start page must neither break nor wait
+ * long because of it: short timeouts, any failure is swallowed and the next
+ * attempt waits an hour. Answers are cached for six hours in var/github_api/
+ * (the system temp dir is often outside open_basedir).
+ */
+function wbceUpdateHint(): string
+{
+    global $TEXT;
+
+    if (!function_exists('curl_version') || (defined('SHOW_UPDATE_INFO') && SHOW_UPDATE_INFO == false)) {
+        return '';
+    }
+
+    $sCacheDir = WB_PATH . '/var/github_api';
+    if (!is_dir($sCacheDir)) {
+        @mkdir($sCacheDir, 0755, true);
+        @file_put_contents($sCacheDir . '/index.php', '<?php header("Location: ../../index.php", true, 301);' . PHP_EOL);
+    }
+    $sFailMark = $sCacheDir . '/failed';
+    if (is_file($sFailMark) && filemtime($sFailMark) > time() - 3600) {
+        return '';
+    }
+
+    try {
+        require_once WB_PATH . '/include/GitHubApiClient/GitHubApiClient.php';
+        $client = new \Neoflow\GitHubApiClient('WBCE-CMS', [
+            'cache' => ['lifetime' => 6 * 3600, 'directory' => $sCacheDir],
+            'curl'  => [
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+                CURLOPT_CONNECTTIMEOUT => 3,
+                CURLOPT_TIMEOUT        => 5,
+            ],
+        ]);
+        $aResponse = $client->get('/repos/WBCE/WBCE_CMS/releases/latest');
+    } catch (Throwable $e) {
+        @touch($sFailMark);
+        return '';
+    }
+
+    $sTag = $aResponse['content']['tag_name'] ?? null;
+    if (($aResponse['header']['http_code'] ?? 0) !== 200 || !is_string($sTag)) {
+        return '';
+    }
+    // version_compare(), not ">": as strings "1.6.9" > "1.6.10"
+    if (!version_compare(ltrim($sTag, 'vV'), NEW_WBCE_VERSION, '>')) {
+        return '';
+    }
+
+    $sUrl = $aResponse['content']['html_url'] ?? '';
+    if (!is_string($sUrl) || !str_starts_with($sUrl, 'https://github.com/WBCE/')) {
+        $sUrl = 'https://github.com/WBCE/WBCE_CMS/releases/latest';
+    }
+    return $TEXT['OLDWBCE']
+        . ' <a href="' . h($sUrl) . '" target="_blank" rel="noopener"><b>' . h($sTag) . '</b></a>';
+}

@@ -240,6 +240,10 @@ if (!function_exists('tinymce_wbce_render_editor')) {
         // hard across edits — this makes a changed file always re-fetch, while an
         // unchanged file still caches normally.
         $linkVer   = @filemtime(TINYMCE_MOD_PATH . '/plugins/link/plugin.min.js') ?: 1;
+        // The core's own plugins, theme, skins and icons get the same treatment
+        // through TinyMCE's cache_suffix: after a TinyMCE update the browser
+        // must not combine the new core with cached plugins of the old one.
+        $coreVer   = @filemtime(TINYMCE_MOD_PATH . '/tinymce/tinymce.min.js') ?: 1;
         $faVer     = @filemtime(TINYMCE_MOD_PATH . '/plugins/fa_picker/plugin.min.js') ?: 1;
         $ccVer     = @filemtime(TINYMCE_MOD_PATH . '/plugins/wbce_casechange/plugin.js') ?: 1;
         $shyVer    = @filemtime(TINYMCE_MOD_PATH . '/plugins/wbce_shy/plugin.js') ?: 1;
@@ -282,6 +286,15 @@ if (!function_exists('tinymce_wbce_render_editor')) {
             $pluginsUrl     = $modUrl . '/plugins';
             $includeUrl     = defined('INCLUDE_URL') ? INCLUDE_URL : (WB_URL . '/include');
 
+            // Form token for the endpoints that change data (history, link
+            // options, pasted images — see auth.php): [field name, value].
+            // A FTAN is not used up by checking, so one per page view serves
+            // every request of that page.
+            $ftanOwner = $GLOBALS['admin'] ?? ($GLOBALS['wb'] ?? null);
+            $ftanJson  = ($ftanOwner instanceof SecureForm)
+                ? json_encode(explode('=', $ftanOwner->getFTAN(false), 2))
+                : 'null';
+
             // Cache-busted label fix for em/rem font-size lists (see the file header)
             $sizeFixVer = @filemtime(TINYMCE_MOD_PATH . '/js/fontsize-label-fix.js') ?: 1;
             $imgBadgeVer = @filemtime(TINYMCE_MOD_PATH . '/js/image-size-badge.js') ?: 1;
@@ -309,6 +322,7 @@ var TINYMCE_CODEMIRROR_URL = '{$codemirrorUrl}';
 var TINYMCE_CODESAMPLE_URL = '{$codesampleUrl}';
 var TINYMCE_HISTORY_URL = '{$historyUrl}';
 var TINYMCE_UPLOAD_IMG_URL = '{$uploadImgUrl}';
+var TINYMCE_WBCE_FTAN = {$ftanJson};
 {$i18nJs}
 
 // Personal "Only me" override — applies to the DEFAULT editor only.
@@ -381,6 +395,7 @@ HTML;
                 . "\n            var fd = new FormData();"
                 . "\n            fd.append('file', blobInfo.blob(), blobInfo.filename());"
                 . "\n            fd.append('preset', '{$historyPresetId}');"
+                . "\n            if (window.TINYMCE_WBCE_FTAN) { fd.append(TINYMCE_WBCE_FTAN[0], TINYMCE_WBCE_FTAN[1]); }"
                 . "\n            var xhr = new XMLHttpRequest();"
                 . "\n            xhr.open('POST', TINYMCE_UPLOAD_IMG_URL);"
                 . "\n            xhr.withCredentials = true;"
@@ -605,6 +620,7 @@ HTML;
         license_key:     'gpl',
         base_url:        '{$baseUrl}',
         suffix:          '.min',
+        cache_suffix:    '?v={$coreVer}',
         skin:            skin,
         // Order matters: the named content theme (skin) loads FIRST, then the
         // template's editor.css — so editor.css ALWAYS wins over the skin's body

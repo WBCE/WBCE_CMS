@@ -30,11 +30,12 @@ if (!defined('WB_PATH')) {
 /* -------------------------------------------------------- */
 
 // Module description
+$module_name = 'E-post-utdatafilter';
 $module_description = 'A tool to configure the basic output filter of WB(CE)';
 
 // Headings and text outputs
 $OPF['HEADING'] = 'Valg: Filtrering av ut data';
-$OPF['HOWTO'] = 'Du kan gj&oslash;re innstillinger for utdatafitreringen i valgene nedenfor.'; 
+$OPF['HOWTO'] = 'Du kan gjøre innstillinger for utdatafitreringen i valgene nedenfor.'; 
 $OPF['WARNING'] = '';
 
 // Text and captions of form elements
@@ -42,8 +43,8 @@ $OPF['BASIC_CONF'] = 'Enkel Epost konfigurasjon';
 $OPF['SYS_REL'] = 'Frontendoutput with relative Urls';
 $OPF['EMAIL_FILTER'] = 'Filtrer Epost adresser i tekst';
 $OPF['MAILTO_FILTER'] = 'Filtrer Epost adresser i mailto linker';
-$OPF['ENABLED'] = 'P&aring;sl&aring;tt';
-$OPF['DISABLED'] = 'Avsl&aring;tt';
+$OPF['ENABLED'] = 'Påslått';
+$OPF['DISABLED'] = 'Avslått';
 
 $OPF['REPLACEMENT_CONF']= 'Endringe i Epost adresser';
 $OPF['AT_REPLACEMENT']  = 'Bytt "@" med';
@@ -54,5 +55,8 @@ $OPF['DROPLETS'] = 'Droplets filter';
 $OPF['WBLINK'] = 'WB-Link Filter';
 $OPF['INSERT'] = 'CSS, JS, Meta Insert Filter';
 $OPF['JS_MAILTO'] = 'Use Javascript on Mailtofilter';
+$OPF['JS_TEXT'] = 'Javascript for synlige adresser';
+$OPF['JS_TEXT_HINT'] = 'Adressen finnes da ikke i kildekoden, men settes inn av nettleseren. <strong>Uten JavaScript er den ikke synlig</strong> – det finnes bevisst ingen reservetekst. Dette gjelder også adresser som lenketekst; for lenker må JavaScript for mailto-filteret også slås på, ellers blir adressen stående i lenkemålet.';
+$OPF['REPLACEMENT_HINT'] = '<strong>Leave both fields empty</strong> for the recommended variant without JavaScript: the address is encoded character by character as HTML entities, with <code>@</code> and <code>.</code> additionally wrapped in <code>&lt;span&gt;</code>. Visitors read <code>max@example.com</code>. This stops simple harvesters, but entities are easy to decode — only the JavaScript mode keeps the address out of the source.';
 $OPF['SHORT_URL'] = 'Use short url filter';
 $OPF['CSS_TO_HEAD'] = 'Use CSS to head';

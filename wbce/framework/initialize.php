@@ -87,10 +87,15 @@ require_once WB_PATH . '/framework/i18n/init.php';
 require_once WB_PATH . '/framework/functions.php';
 
 // MODULES preinit.php
+// (try/catch: see wbce_note_init_failure() — only install/update.php catches)
 foreach (wbce_get_init_files('preinit') as $_preinitFile) {
-    include $_preinitFile;
+    try {
+        include $_preinitFile;
+    } catch (Throwable $_initError) {
+        wbce_note_init_failure($_preinitFile, $_initError);
+    }
 }
-unset($_preinitFile);
+unset($_preinitFile, $_initError);
 
 
 // define DOMAIN_PROTOCOLL constant
@@ -139,6 +144,17 @@ defined('FRONTEND_CONTEXT') || define('BACKEND_CONTEXT', true);
 // WB_FRONTEND — @deprecated since WBCE 1.7.0, use FRONTEND_CONTEXT instead.
 defined('WB_FRONTEND') || (defined('FRONTEND_CONTEXT') && define('WB_FRONTEND', true));
 
+// SHOW_SEARCH — may the current visitor search? 
+if (!defined('SHOW_SEARCH')) {
+    $_wbLoggedIn = is_numeric($_SESSION['USER_ID'] ?? null);
+    define('SHOW_SEARCH', match (defined('SEARCH') ? (string) SEARCH : '') {
+        'public'                => true,
+        'private', 'registered' => $_wbLoggedIn,
+        default                 => false,   // 'none' (or no setting, e.g. installer)
+    });
+    unset($_wbLoggedIn);
+}
+
 // LOCALE — set early so module initialize files can call Lang::loadLanguage()
 // and get the user's actual language instead of the EN default.
 // Session is open (WbceSession::start() above), DEFAULT_LANGUAGE is defined
@@ -156,13 +172,24 @@ if (!defined("LANGUAGE")) {
 }
 Lang::setLocale(LANGUAGE);
 
+// MISSING TRANSLATIONS — logged for administrators only, so translators get
+// a list in var/logs/i18n_missing.php; visitors never pay for it. Before the
+// module init phase, so misses in initialize.php files are caught as well.
+if (wbce_session_is_admin($_SESSION['GROUPS_ID'] ?? null)) {
+    Lang::enableTracking();
+}
+
 // MODULES initialize.php  (and initialize_fe.php / initialize_be.php)
 // Locale is already set above — Lang::loadLanguage() calls in module init
 // files will use the correct user language.
 foreach (wbce_get_init_files('initialize') as $_initFile) {
-    include $_initFile;
+    try {
+        include $_initFile;
+    } catch (Throwable $_initError) {
+        wbce_note_init_failure($_initFile, $_initError);
+    }
 }
-unset($_initFile);
+unset($_initFile, $_initError);
 
 // SANITIZE REFERER
 SanitizeHttpReferer();
@@ -195,8 +222,23 @@ defined("EDIT_ONE_SECTION") or define('EDIT_ONE_SECTION', false);
 defined("EDITOR_WIDTH")     or define('EDITOR_WIDTH', 0);
 
 // TIMEZONE and DATE/TIME FORMAT constants
-defined('DEFAULT_TIMEZONE') or define('DEFAULT_TIMEZONE', 'UTC');
-define('TIMEZONE',    isset($_SESSION['TIMEZONE'])    ? intval($_SESSION['TIMEZONE']) : intval(DEFAULT_TIMEZONE));
+// The zone is a name (Settings::setup() defines the DEFAULT_* pair). TIMEZONE
+// stays the offset in seconds — now computed from the zone for this moment,
+// so `$ts + TIMEZONE` callers get summer time right for today's dates.
+// Session: TIMEZONE_NAME (set by Login / "My data"); a bare seconds value in
+// $_SESSION['TIMEZONE'] without a name is from an older module and is read as
+// the zone with that offset.
+defined('DEFAULT_TIMEZONE_NAME') or define('DEFAULT_TIMEZONE_NAME', 'UTC');
+defined('DEFAULT_TIMEZONE')      or define('DEFAULT_TIMEZONE', 0);
+if (!empty($_SESSION['TIMEZONE_NAME']) && DateTimeFormat::isZone((string) $_SESSION['TIMEZONE_NAME'])) {
+    define('TIMEZONE_NAME', (string) $_SESSION['TIMEZONE_NAME']);
+} elseif (empty($_SESSION['USE_DEFAULT_TIMEZONE']) && isset($_SESSION['TIMEZONE']) && is_numeric($_SESSION['TIMEZONE'])
+          && (int) $_SESSION['TIMEZONE'] !== 0) {
+    define('TIMEZONE_NAME', DateTimeFormat::zoneFromOffset((int) $_SESSION['TIMEZONE']));
+} else {
+    define('TIMEZONE_NAME', DEFAULT_TIMEZONE_NAME);
+}
+define('TIMEZONE',    DateTimeFormat::offsetSeconds(TIMEZONE_NAME));
 define('DATE_FORMAT', isset($_SESSION['DATE_FORMAT']) ? $_SESSION['DATE_FORMAT'] : DEFAULT_DATE_FORMAT);
 define('TIME_FORMAT', isset($_SESSION['TIME_FORMAT']) ? $_SESSION['TIME_FORMAT'] : DEFAULT_TIME_FORMAT);
 
@@ -323,6 +365,23 @@ function wbce_setup_error_reporting(): void
         ini_set('display_errors', '1');
     }
     // For E0 and unknown values we leave display_errors as configured in php.ini
+}
+
+/**
+ * Is the session's user in the administrators group (group 1)?
+ *
+ * Used during boot, before any Admin/Frontend object exists — reads the
+ * comma-separated group list Login stores in $_SESSION['GROUPS_ID'].
+ *
+ * @param  mixed $groupsId  $_SESSION['GROUPS_ID'] or null
+ * @return bool
+ */
+function wbce_session_is_admin(mixed $groupsId): bool
+{
+    if (!is_string($groupsId) && !is_int($groupsId)) {
+        return false;
+    }
+    return in_array('1', array_map('trim', explode(',', (string) $groupsId)), true);
 }
 
 /**
@@ -479,10 +538,19 @@ function wbce_get_init_files(string $functionType): array
     $filename  = $functionType.'.php';
     $likeValue = '%'.$functionType.'%';
 
+    // active modules only — a deactivated one ('module_off') runs no code
     $modules = $database->fetchAll(
-        "SELECT `directory` FROM `{TP}addons` WHERE `function` LIKE ?",
+        "SELECT `directory` FROM `{TP}addons` WHERE `type` = 'module' AND `function` LIKE ?",
         [$likeValue]
     );
+
+    // install/update.php: not the modules known to stop it with their init
+    // file (admin/interface/module_advisories.php, breaks 'site') — a fatal
+    // error there would end the update script before it could say why
+    if (defined('WB_UPGRADE_SCRIPT') && function_exists('wbceAdvisoryBlockedInit')) {
+        $blocked = wbceAdvisoryBlockedInit();
+        $modules = array_filter($modules, fn(array $m): bool => !in_array($m['directory'], $blocked, true));
+    }
 
     // For 'initialize': also append initialize_fe.php or initialize_be.php if present.
     // Context constants are defined before wbce_get_init_files('initialize') is called.
@@ -511,7 +579,31 @@ function wbce_get_init_files(string $functionType): array
     return $files;
 }
 
-/** 
+/**
+ * A module init file threw (undefined function or class of an API WBCE no
+ * longer has, a parse error …). Outside install/update.php the error goes
+ * on as before. In the update script it is noted instead
+ * ($GLOBALS['wbce_init_failures'], read by wbceInitFailures()): the update
+ * lists the module before it starts and can deactivate it, rather than
+ * ending with a blank page. Fatal errors that are no Throwable (a function
+ * declared twice) cannot be caught — for those there is the list in
+ * admin/interface/module_advisories.php.
+ *
+ * @throws Throwable  $e itself, unless WB_UPGRADE_SCRIPT is set
+ */
+function wbce_note_init_failure(string $file, Throwable $e): void
+{
+    if (!defined('WB_UPGRADE_SCRIPT')) {
+        throw $e;
+    }
+    $rel = str_replace('\\', '/', substr($file, strlen(WB_PATH . '/modules/')));
+    $GLOBALS['wbce_init_failures'][strtok($rel, '/')] = [
+        'file'    => 'modules/' . $rel,
+        'message' => $e->getMessage() . ' (' . basename($e->getFile()) . ':' . $e->getLine() . ')',
+    ];
+}
+
+/**
  * wbce_load_file_based_settings
  * Load file-based settings and define them as constants.
  * Called very early during initialization — before autoloader and DB

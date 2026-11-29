@@ -469,7 +469,27 @@
             if (!this.options.useSearch) {
                 container.classList.add('ws--no-search');
             }
-            container.style.width = cs.width;
+            // Width: the select's SPECIFIED width, not its measured one. The
+            // computed width of a rendered element is always resolved to px —
+            // copying that froze "width:100%" at whatever the layout happened to
+            // be at init (an aside column not settled yet, a hidden tab …). For
+            // an element that is not rendered, getComputedStyle() reports the
+            // specified value instead ('100%', '250px', 'auto'), so look while
+            // it is hidden. 'auto' (no width set anywhere) keeps the old
+            // measured behaviour. max-width is carried over the same way.
+            const prevDisplay = se.style.display;
+            se.style.display = 'none';
+            const specified    = getComputedStyle(se);
+            const specWidth    = specified.width;
+            const specMaxWidth = specified.maxWidth;
+            se.style.display = prevDisplay;
+            container.style.width = (specWidth && specWidth !== 'auto') ? specWidth : cs.width;
+            // the select's padding is copied below — size it the way the
+            // select was sized, or "100%" plus padding overflows
+            container.style.boxSizing = cs.boxSizing;
+            if (specMaxWidth && specMaxWidth !== 'none') {
+                container.style.maxWidth = specMaxWidth;
+            }
             container.style.minHeight = cs.height;
             container.style.padding = cs.padding;
             container.style.flexGrow = cs.flexGrow;
@@ -1092,6 +1112,10 @@
         // ── FIXED-POSITION DROPDOWN (escapes a scrolling/clipping host) ──────────
 
         #positionFixedDropdown() {
+            // #showDropdown() calls this from a setTimeout — when the list was
+            // closed in between (a pick, a blur), positioning now would pin the
+            // invisible search input again after #hideDropdown() released it.
+            if (!this.containerElement.classList.contains('ws--open')) return;
             const rect = this.containerElement.getBoundingClientRect();
             // Plain style assignment loses to any `!important` rule in a stylesheet
             // — and there IS one further down wbeSelect.css:
@@ -1191,6 +1215,15 @@
                 window.removeEventListener('resize', this.#fixedReposHandler);
                 window.removeEventListener('scroll', this.#fixedReposHandler);
                 this.#fixedReposHandler = null;
+            }
+            // fixedDropdown: #positionFixedDropdown() pins the single-mode search
+            // input below the widget with !important, which beats the stylesheet's
+            // `.ws--single.ws--hidden .ws-inp { left: -10000px }`. Left in place,
+            // the closed (opacity:0) input keeps covering whatever lies below the
+            // widget and takes its clicks — in the tinymce link dialog, the item
+            // picker under the page picker re-opened the page list instead.
+            if (this.options.fixedDropdown) {
+                ['position', 'top', 'left', 'width', 'bottom'].forEach((p) => this.inputElement.style.removeProperty(p));
             }
         }
 
@@ -1311,6 +1344,19 @@
         /** Close the dropdown programmatically */
         hideDropdown() {
             this.#hideDropdown();
+        }
+
+        /**
+         * allowNew: commit text typed into the search field but not yet
+         * confirmed with Enter/comma, exactly as Enter would. Call it before
+         * reading the <select> on submit — otherwise a value the user typed
+         * and then clicked away from is silently lost.
+         */
+        commitTyped() {
+            const typed = this.inputElement ? this.inputElement.value : '';
+            if (this.options.allowNew && typed.trim() !== '') {
+                this.#createOrSelectNew(typed);
+            }
         }
 
         /**

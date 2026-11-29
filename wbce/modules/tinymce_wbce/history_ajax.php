@@ -20,27 +20,33 @@ if (!defined('WB_PATH')) {
     require_once $configPath;
 }
 
-require_once WB_PATH . '/framework/class.admin.php';
-$admin = new Admin('Pages', 'pages_modify', false, false);
-if (!$admin->is_authenticated()) {
-    http_response_code(403);
-    header('Content-Type: application/json');
-    echo json_encode(['error' => 'auth']);
-    exit;
-}
+// Backend editor with page rights (auth.php); storing and deleting versions
+// also need the form token
+$action = $_POST['action'] ?? ($_GET['action'] ?? '');
+require_once __DIR__ . '/auth.php';
+$admin = tinymce_wbce_editor_admin(in_array($action, ['snapshot', 'delete'], true));
 
 require_once __DIR__ . '/history.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 
-$action  = $_POST['action'] ?? ($_GET['action'] ?? '');
 $context = (string)($_POST['context'] ?? '');
 if ($context === '') {
     http_response_code(400);
     echo json_encode(['error' => 'context']);
     exit;
 }
+
+// The context names the field — and with it a page. Only someone who may
+// edit that page reads or changes its versions (before: any editor, for any
+// section, by naming its key).
+$historyPage = tinymce_wbce_history_page_id($context);
+if ($historyPage !== null && !$admin->isAdmin()
+    && ($historyPage === 0 || !$admin->get_page_permission($historyPage))) {
+    BackendAjax::deny(BackendAjax::FORBIDDEN);
+}
+
 $key = tinymce_wbce_history_key($context);
 
 // The editor sends which toolbar preset it uses; settings are resolved from it

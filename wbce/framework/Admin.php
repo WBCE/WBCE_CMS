@@ -66,7 +66,9 @@ class Admin extends Wbce
 
     /**
      * Verify the user is logged in and has the required section permission.
-     * Redirects to login or terminates with an error message on failure.
+     * Redirects to login or terminates with an error message on failure;
+     * script requests (fetch, XHR, htmx) get 401/403 JSON instead, see
+     * BackendAjax.
      *
      * @param string $section_permission  Permission key to check
      */
@@ -75,11 +77,17 @@ class Admin extends Wbce
         global $MESSAGE;
 
         if (!$this->is_authenticated()) {
+            BackendAjax::denyIfAjax(BackendAjax::SESSION_EXPIRED);
             header('Location: ' . ADMIN_URL . '/login/');
             exit;
         }
 
         if (!$this->get_permission($section_permission)) {
+            BackendAjax::denyIfAjax(BackendAjax::FORBIDDEN);
+            // the message is UTF-8; without the header browsers may show "UngenÃ¼gende"
+            if (!headers_sent()) {
+                header('Content-Type: text/html; charset=utf-8');
+            }
             // Typo in key preserved intentionally — matches the language file
             die($MESSAGE['ADMIN_INSUFFICIENT_PRIVELLIGES']);
         }
@@ -92,6 +100,14 @@ class Admin extends Wbce
      */
     private function redirectIfLanguageMismatch(): void
     {
+        // a redirected POST arrives as GET without its body — the script's
+        // save would be lost without a word; its response language can wait.
+        // Typical trigger: the admin opens the frontend preview of a page in
+        // another language (Frontend sets $_SESSION['LANGUAGE']) and then
+        // saves page settings / sections in the first tab (forum #6105).
+        if (BackendAjax::isAjax()) return;
+        if (!in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) return;
+
         $user_language = $this->db->fetchValue(
             'SELECT `language` FROM `{TP}users` WHERE `user_id` = ?',
             [$this->get_user_id()]
@@ -105,15 +121,15 @@ class Admin extends Wbce
         $admin_folder = str_replace(WB_PATH, '', ADMIN_PATH);
         if (!str_contains($_SERVER['SCRIPT_NAME'], $admin_folder . '/')) return;
 
-        $location = $_SERVER['SCRIPT_NAME'] . '?lang=' . $user_language
-            . (isset($_GET['page_id'])    ? '&page_id='    . (int) $_GET['page_id']    : '')
-            . (isset($_GET['section_id']) ? '&section_id=' . (int) $_GET['section_id'] : '');
+        // REPLACE lang in the query, keep the rest (page_id, section_id, …).
+        // It used to be appended in front of the old query string: a URL that
+        // already carried ?lang=XX kept it at the end, PHP takes the last
+        // value, LANGUAGE stayed XX — and the redirect repeated endlessly
+        // (seen after a user switched his language under "My data").
+        $query         = $_GET;
+        $query['lang'] = $user_language;
 
-        if (!empty($_SERVER['QUERY_STRING'])) {
-            $location .= '&' . $_SERVER['QUERY_STRING'];
-        }
-
-        header('Location: ' . $location);
+        header('Location: ' . $_SERVER['SCRIPT_NAME'] . '?' . http_build_query($query));
         exit;
     }
 
@@ -141,6 +157,31 @@ class Admin extends Wbce
         $found = in_array($name, (array) $perms, true);
 
         return $type === 'system' ? $found : !$found;
+    }
+
+    /**
+     * Check whether the current user may use a given AdminTool.
+     *
+     * Admins always may; everyone else needs the 'admintools' system right AND
+     * the '<toolDir>_tool' allow entry in MODULE_PERMISSIONS. This is the rule
+     * admin/admintools/tool.php applies before it includes a tool (the system
+     * right through its Admin constructor) — call it in every entry point of
+     * an AdminTool that is reached directly instead (AJAX endpoints,
+     * save/download scripts), since those often boot Admin with another
+     * section and would otherwise skip the 'admintools' part.
+     *
+     * Do NOT use get_permission($toolDir, 'module') for this: module
+     * permissions are a deny-list, tool permissions an allow-list, so that
+     * call answers a different question (and is true for every tool).
+     *
+     * @param  string $toolDir  AdminTool directory name, e.g. 'droplets'
+     * @return bool
+     */
+    public function hasToolPermission(string $toolDir): bool
+    {
+        return $this->isAdmin()
+            || ($this->get_permission('admintools')
+                && in_array($toolDir . '_tool', (array) $this->get_session('MODULE_PERMISSIONS'), true));
     }
 
     /**
@@ -213,6 +254,24 @@ class Admin extends Wbce
             'HEAD BTM+',
             'SessionTimeout'
         );
+        // texts for the session-expired notice SessionTimeout.js shows;
+        // the countdown case has no server response to take them from
+        I::insertJsCode(
+            'window.WBCE_SESSION_TEXT = ' . json_encode([
+                'warn'      => L_('MESSAGE:SESSION_EXPIRES_SOON'),
+                'extend'    => L_('TEXT:EXTEND_SESSION'),
+                'keepalive' => ADMIN_URL . '/start/keepalive.php',
+                'expired'   => L_('MESSAGE:SESSION_EXPIRED'),
+                'request'   => L_('MESSAGE:SESSION_EXPIRED_REQUEST'),
+                'token'     => L_('MESSAGE:SESSION_TOKEN_EXPIRED'),
+                'forbidden' => L_('MESSAGE:ADMIN_INSUFFICIENT_PRIVELLIGES'),
+                'reload'    => L_('TEXT:RELOAD_PAGE'),
+                'close'     => L_('TEXT:CLOSE'),
+                'loginUrl'  => ADMIN_URL . '/login/',
+            ], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . ';',
+            'HEAD BTM+',
+            'SessionTimeoutText'
+        );
 
         $wbceTag = in_array(WBCE_TAG, ['', '-'])
             ? '-'
@@ -256,6 +315,7 @@ class Admin extends Wbce
 
         foreach ($this->buildMenu() as $item) {
             if ($item['required'] && !$this->get_link_permission($item['permission'])) continue;
+            if ($item['permission'] === 'preferences' && !$this->mayEditOwnData()) continue;
 
             $header_template->set_var([
                 'LINK'   => $item['link'],
@@ -375,7 +435,8 @@ class Admin extends Wbce
      *
      * Each entry is derived from a key that doubles as the URL segment,
      * the $MENU array key (uppercased), and the permission identifier.
-     * 'preferences' has no permission requirement and is always shown.
+     * 'preferences' is shown when the user may change his own data
+     * (mayEditOwnData()), the others need their area permission.
      *
      * @return array<int, array{link: string, title: string, permission: string, required: bool}>
      */
