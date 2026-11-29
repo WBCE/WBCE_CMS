@@ -175,6 +175,7 @@ $TXT['gate_deactivate']         = 'Deactivate %s until a newer version is instal
 $TXT['gate_confirm']            = 'Continue — I know what has to be done after the update.';
 $TXT['gate_not_confirmed']      = 'The update has not started: confirm the notes about modules first (reload the page).';
 $TXT['gate_deactivated']        = 'Module "%s" deactivated until a newer version is installed';
+$TXT['kept_deactivated']        = 'Module "%s" stays deactivated, as before the update';
 $TXT['rec_heading']             = 'Recommended module updates';
 $TXT['rec_subheading']          = 'They do not stop the update — updating these modules is still advisable.';
 $TXT['db_table_is_ready']       = 'Table `%s` is ready';

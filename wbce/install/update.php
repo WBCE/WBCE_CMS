@@ -931,9 +931,14 @@ require_once WB_PATH . '/framework/AddonService.php';
 // a new install, or every page module and template ends up on every group's
 // deny-list. Only addons the update really adds are blocked for non-admins.
 $knownAddons = [];
-foreach ($database->fetchAll("SELECT `type`, `directory` FROM `{TP}addons`") as $row) {
-    // disabled addons ('module_off', 'template_off') are re-registered as enabled
+$keptOff     = [];   // directory => name: modules deactivated before the update
+foreach ($database->fetchAll("SELECT `type`, `directory`, `name` FROM `{TP}addons`") as $row) {
+    // dbRegister() registers every module as enabled; 'module_off' is set
+    // again after the reload, the administrator's choice outlasts the update
     $knownAddons[preg_replace('/_off$/', '', $row['type']) . '/' . $row['directory']] = true;
+    if ($row['type'] === 'module_off') {
+        $keptOff[$row['directory']] = $row['name'];
+    }
 }
 
 $database->query("TRUNCATE `{TP}addons`"); // get rid of the entire table content
@@ -957,6 +962,22 @@ foreach (glob(WB_PATH . '/modules/*/') ?: [] as $dir) {
     flush();
 }
 log_ok($MENU['MODULES'] . ": $modOk reloaded");
+
+// Modules that were deactivated before the update stay deactivated — only
+// the administrator activates them again (Add-ons → Modules). Installing a
+// new version does that too (AddonService::dbRegister()), as for the gate.
+foreach ($keptOff as $dir => $name) {
+    if (isset($gateDeactivate[$dir])) {
+        continue;   // set and logged by the gate below
+    }
+    $database->query(
+        "UPDATE `{TP}addons` SET `type` = 'module_off' WHERE `directory` = ? AND `type` = 'module'",
+        [$dir]
+    );
+    $database->hasError()
+        ? log_warn("$name: " . $database->getError())
+        : log_info(sprintf($TXT['kept_deactivated'], $name));
+}
 
 // Modules the administrator chose to deactivate before the update started
 // (moduleGate()): 'module_off' loads none of their code. Installing a new
