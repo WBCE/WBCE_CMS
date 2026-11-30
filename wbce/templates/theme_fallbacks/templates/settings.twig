@@ -168,7 +168,8 @@
                                 <span><button type="button" class="button" id="settings-testmail">
                                     <i class="fa fa-paper-plane"></i> {{ L_('TEXT:BUTTON_SEND_TESTMAIL') }}
                                 </button></span>
-                                <div class="cp-setting-hint">{{ L_('TEXT:SEND_TESTMAIL') }}</div>
+                                {# the logged-in administrator's address (SettingsForm::testmailRecipient()) #}
+                                <div class="cp-setting-hint">{{ L_('MESSAGE:TESTMAIL_RECIPIENT')|format('<code>' ~ TESTMAIL_TO|e ~ '</code>') }}</div>
                             </div>
                         </div>
                         {% endif %}

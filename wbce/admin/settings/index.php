@@ -66,6 +66,7 @@ $admin->getThemeFile('settings.twig', [
     'TOKEN'            => $admin->getIDKEY('settings', 'settings'),
     'SAVE_URL'         => ADMIN_URL . '/settings/save.php',
     'TESTMAIL_URL'     => ADMIN_URL . '/settings/send_testmail.php',
+    'TESTMAIL_TO'      => SettingsForm::testmailRecipient($admin),
     'SEARCH_TOOL_URL'  => $searchTool ? ADMIN_URL . '/admintools/tool.php?tool=wbce_search' : '',
     'SEARCH_TOOL_NAME' => $searchTool ? $admin->get_module_name('wbce_search', false, '', 'tool') : '',
     'MAIL_OVERRIDE'    => $mailOverride,
