@@ -308,12 +308,16 @@ function get_section_content(int $sectionId, bool $useSecAnchor = false, string 
 }
 
 /**
- * Fetches all sections of a template layout block and returns them as an array.
+ * Fetches all sections of a template layout block and returns them as an array
+ * keyed by section_id — each entry with position, section_id, module,
+ * section_name, evenodd and content. Prints nothing, so the result can be
+ * stored anywhere in the template. A "no permission"/"no active content"
+ * message or a search/account page comes as one entry in block 1 with
+ * module ''. See TemplateBlocks::dbContent().
  *
  * @param int|string $block  Block ID (numeric) or block name
- * @return array|null        Sections array, or null on permission/visibility failure.
- *                           Returns null (not []) so template checks like
- *                           if (!block_contents()) work correctly.
+ * @return array|null        Sections array, or null when the block has nothing
+ *                           to show (so if (!block_contents(2)) works).
  */
 function block_contents($block = 1): ?array
 {
