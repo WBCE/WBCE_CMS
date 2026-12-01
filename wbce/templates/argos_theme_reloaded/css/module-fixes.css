@@ -1,12 +1,14 @@
 /*** fixes for 3rd-party modules **************************************/
+/* Same hues as before, darkened to WCAG AA (4.5:1) — the core uses these
+   tokens as text colour (badges, hints, links) and under white text */
 :root {
-    --text-dim: #6b7280;
-    --warning:  #f3b54c;
-    --success:  #6cbe69;
+    --text-dim: #646b78;   /* 4.65:1 on --surface3 (was #6b7280, 4.19) */
+    --warning:  #97630a;   /* 4.61:1 on --warning-bg, 5.12 on white (was #f3b54c, 1.64 / 1.82) */
+    --success:  #357533;   /* 4.63:1 on --success-bg, 5.61 on white (was #6cbe69, 1.88) */
     --border:   #d2e1e6;
     --r:        0px;
     --muted:    #f5faff;
-    --accent:   #7488a5;
+    --accent:   #586c89;   /* 5.36:1 on white (also under white text), 4.65 on --surface3 for code (was #7488a5, 3.62 / 3.14) */
     --accent-s: #1e4f80;
     --font-mono: 'Proggy', 'JetBrains', 'DejaVue', "Liberation Mono", monospace;
 }
@@ -35,8 +37,18 @@ input#admin_tools {
 }
 
 /* hide evtl. headlines in the content-box ****************************/
-.adminModuleWrapper h2:first-of-type {
+/* only a heading the tool prints first, directly in the wrapper (it
+   repeats the breadcrumb title). h2:first-of-type matched the first h2
+   in every nested element, e.g. every .cp-card-head title. */
+.adminModuleWrapper > h2:first-child {
     display: none;
+}
+
+/* the layout table (#legacy) grew with its widest unbreakable content,
+   so the whole page scrolled sideways and overflow-x wrappers inside the
+   tools never got narrower; fixed layout takes the width from the page */
+table#legacy {
+    table-layout: fixed;
 }
 
 /* let the h4 header looks like a h2 **********************************/
@@ -44,7 +56,7 @@ input#admin_tools {
     text-align: left;
     font-size: 16px;
     color: #333;
-    background-color: #cfcfcf;
+    background-color: #dcdcdc;   /* breadcrumb link #28609b 4.73:1 (on #cfcfcf 4.16) */
     padding: 5px;
     font-weight: normal;
     margin: 10px 2% 0 2%;
@@ -113,7 +125,7 @@ input#admin_tools {
 .link-card__meta {
     font-size: 12px;
     font-style: italic;
-    color: rgb(133, 154, 178);
+    color: #62748a;   /* 4.79:1 (was rgb(133, 154, 178), 2.89) */
     margin: 2px 0px 10px;
 }
 .link-card__desc {
