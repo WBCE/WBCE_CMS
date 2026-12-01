@@ -131,16 +131,27 @@ final class TemplateBlocks
 
     /**
      * @brief   Fetches all sections of a template layout block and returns
-     *          them as an array. Byte-for-byte copy of the old block_contents(),
-     *          plus one addition: after prerender() the result comes from its
-     *          cache, so the sections don't run a second time.
+     *          them as an array keyed by section_id. After prerender() the
+     *          result comes from its cache, so the sections don't run a
+     *          second time.
+     *
+     *          Never prints anything, so a template can call it anywhere,
+     *          even before <!DOCTYPE>. Every entry has the same keys
+     *          (see sectionEntry()). Three cases yield a single entry with
+     *          module '' and section_id 0, in block 1 only — every other
+     *          block gets null:
+     *            - no viewing permission  → the "no permission" message
+     *            - no active section      → the "no active content" message
+     *            - PAGE_CONTENT (search, account pages) → that page
      *
      * @param int|string $block  Block ID (numeric) or block name
-     * @return array|null        Sections array, or null on permission/visibility failure.
+     * @return array|null        Sections array, or null when the block has
+     *                           nothing to show (so `if (!block_contents(2))`
+     *                           works).
      */
     public static function dbContent($block = 1): ?array
     {
-        global $database, $wb, $TEXT, $HEADING, $MENU;
+        global $database, $wb, $globals, $TEXT, $MESSAGE, $HEADING, $MENU;
         $admin = $wb;
 
         $blockId = is_numeric($block) ? (int)$block : self::getBlockId($block);
@@ -151,22 +162,33 @@ final class TemplateBlocks
 
         $blockSections = [];
 
-        // Early exits for permission / visibility issues
+        // Early exits for permission / visibility issues: the message goes
+        // into the main block, the other blocks stay empty.
         if ($wb->page_access_denied ?? false) {
-            echo L_("MESSAGE['FRONTEND_SORRY_NO_VIEWING_PERMISSIONS']||No viewing permissions");
-            return null;
+            return $blockId === 1
+                ? [self::sectionEntry([], 0, L_("MESSAGE['FRONTEND_SORRY_NO_VIEWING_PERMISSIONS']||No viewing permissions"), null, false)]
+                : null;
         }
         if ($wb->page_no_active_sections ?? false) {
-            echo L_("MESSAGE['FRONTEND_SORRY_NO_ACTIVE_SECTIONS']||No active sections");
-            return null;
+            return $blockId === 1
+                ? [self::sectionEntry([], 0, L_("MESSAGE['FRONTEND_SORRY_NO_ACTIVE_SECTIONS']||No active sections"), null, false)]
+                : null;
         }
 
-        // Special case: full page content via PAGE_CONTENT constant
+        // Special case: full page content via PAGE_CONTENT constant (search,
+        // account pages). It goes into block 1 only.
         if (defined('PAGE_CONTENT')) {
+            if ($blockId !== 1) {
+                return null;
+            }
+            if (isset($globals) && is_array($globals)) {
+                foreach ($globals as $sGlobalName) {
+                    global $$sGlobalName;
+                }
+            }
             ob_start();
             require PAGE_CONTENT;
-            $blockSections[]['content'] = ob_get_clean();
-            return $blockSections;
+            return [self::sectionEntry([], 0, (string) ob_get_clean(), null, false)];
         }
 
         // Return null if current page is not visible
@@ -200,6 +222,11 @@ final class TemplateBlocks
             }
         }
 
+        // Search result highlighting (page opened from a search hit,
+        // ?searchresult=1&sstring=…). Done by WBCE Search; its classes are
+        // only registered while the visitor may search (SHOW_SEARCH).
+        $highlighter = class_exists('WbceSearchHighlighter') ? WbceSearchHighlighter::fromRequest() : null;
+
         // Process each section
         while ($row = $sectionsResult->fetchRow(MYSQLI_ASSOC)) {
             $sectionId = (int)$row['section_id'];
@@ -221,40 +248,55 @@ final class TemplateBlocks
 
             if ($content === '') continue;
 
-            // Search result highlighting (page opened from a search hit,
-            // ?searchresult=1&sstring=…) — mutually exclusive with the OPF
-            // 'special' filter. Done by WBCE Search; its classes are only
-            // registered while the visitor may search (SHOW_SEARCH).
-            $highlighter = class_exists('WbceSearchHighlighter') ? WbceSearchHighlighter::fromRequest() : null;
-            if ($highlighter !== null) {
-                $blockSections[]['content'] = $highlighter->apply($content);
-                continue;
-            }
-
-            // Apply OPF 'special' filter — only outside search-highlight path
-            if (function_exists('opf_apply_filters')) {
-                $content = opf_controller('special', $content);
-            }
-
-            // Build section anchor
-            $sectionAnchor = '';
-            if (defined('SEC_ANCHOR') && SEC_ANCHOR !== '') {
-                $sectionAnchor = '<a class="section_anchor" id="' . SEC_ANCHOR . $section['section_id'] . '"></a>';
-            }
-
-            $blockSections[$sectionId] = [
-                'position'     => $section['position']    ?? 0,
-                'section_id'   => $section['section_id']  ?? $sectionId,
-                'module'       => $section['module']      ?? '',
-                'section_name' => $section['namesection'] ?? '',
-                'evenodd'      => (($section['position']  ?? 0) % 2 === 1) ? 'even' : 'odd',
-                'content'      => $sectionAnchor !== ''
-                    ? PHP_EOL . $sectionAnchor . PHP_EOL . $content
-                    : $content,
-            ];
+            $blockSections[$sectionId] = self::sectionEntry($section, $sectionId, $content, $highlighter);
         }
 
         return $blockSections;
+    }
+
+    /**
+     * @brief   One entry of the dbContent() array for a rendered section.
+     *
+     *          The search highlight and the OPF 'special' filter exclude each
+     *          other; either way the entry keeps all its keys (module,
+     *          section_id, …), so a template that wraps sections by module
+     *          keeps its layout on a page opened from a search hit.
+     *
+     *          With $filter false (messages, PAGE_CONTENT) the content is
+     *          taken as is: no filter, no anchor — as before.
+     *
+     * @param array       $section     Row from get_section_array(), [] for none
+     * @param int         $sectionId
+     * @param string      $content     Rendered section HTML
+     * @param object|null $highlighter WbceSearchHighlighter, or null
+     * @param bool        $filter      false: no highlight, filter or anchor
+     * @return array
+     */
+    private static function sectionEntry(array $section, int $sectionId, string $content, ?object $highlighter, bool $filter = true): array
+    {
+        if ($filter) {
+            if ($highlighter !== null) {
+                $content = $highlighter->apply($content);
+            } elseif (function_exists('opf_apply_filters')) {
+                $content = opf_controller('special', $content);
+            }
+        }
+
+        $sectionAnchor = '';
+        if ($filter && defined('SEC_ANCHOR') && SEC_ANCHOR !== '') {
+            $sectionAnchor = '<a class="section_anchor" id="' . SEC_ANCHOR . ($section['section_id'] ?? $sectionId) . '"></a>';
+        }
+
+        return [
+            'position'     => $section['position']    ?? 0,
+            'section_id'   => $section['section_id']  ?? $sectionId,
+            'module'       => $section['module']      ?? '',
+            'section_name' => $section['namesection'] ?? '',
+            'evenodd'      => (($section['position']  ?? 0) % 2 === 1) ? 'even' : 'odd',
+            'content'      => $sectionAnchor !== ''
+                ? PHP_EOL . $sectionAnchor . PHP_EOL . $content
+                : $content,
+        ];
     }
 
     /**
@@ -299,7 +341,7 @@ final class TemplateBlocks
 
     /**
      * @brief   Print or return all the sections of one block into the
-     *          template. Byte-for-byte copy of the old page_content().
+     *          template: the content of every dbContent() entry, joined.
      *          Strictly DB-only — does NOT include push()ed content.
      *          See render() for the merged (DB + push) output.
      *
@@ -311,28 +353,8 @@ final class TemplateBlocks
     {
         $iBlockID = self::getBlockId($uBlock);
         $sRetVal = '';
-        if (!defined('PAGE_CONTENT')) {
-            $aSections = self::dbContent($iBlockID);
-            if (!empty($aSections)) {
-                foreach ($aSections as $section) {
-                    $sRetVal .= $section['content'];
-                }
-            }
-        } else {
-            // PAGE_CONTENT is defined
-            // it will go into the block with ID = 1
-            if ($iBlockID == 1) {
-                ob_start();
-                global $wb, $database, $globals, $TEXT, $MESSAGE, $HEADING, $MENU;
-                $admin = $wb;
-                if (isset($globals) and is_array($globals)) {
-                    foreach ($globals as $sGlobalName) {
-                        global $$sGlobalName;
-                    }
-                }
-                require PAGE_CONTENT;
-                $sRetVal .= ob_get_clean();
-            }
+        foreach (self::dbContent($iBlockID) ?? [] as $section) {
+            $sRetVal .= $section['content'];
         }
         // FEE (FrontEnd Edit) hook
         if (function_exists('fee_wrap_block')) {
@@ -436,17 +458,13 @@ final class TemplateBlocks
      *          that are not shown ("nicht zeigen"), and running their
      *          view.php here would be new behaviour (a form module in it
      *          would suddenly process POST data).
-     *          Pages with PAGE_CONTENT (account, search), no viewing
-     *          permission or no active sections are left alone, so the
-     *          template's own page_content() calls behave exactly as before
-     *          (including the messages dbContent() echoes for those cases).
+     *          Pages with PAGE_CONTENT (account, search) are left alone, so
+     *          their form handling runs where the template asks for block 1,
+     *          as before.
      */
     public static function prerender(): void
     {
-        global $wb;
-
-        if (self::$prerendered || defined('PAGE_CONTENT')
-            || ($wb->page_access_denied ?? false) || ($wb->page_no_active_sections ?? false)) {
+        if (self::$prerendered || defined('PAGE_CONTENT')) {
             return;
         }
         self::$prerendered = true;

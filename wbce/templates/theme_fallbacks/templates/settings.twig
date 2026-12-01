@@ -114,6 +114,8 @@
               data-label-hide="{{ L_('TEXT:HIDE_ADVANCED')|e }}"
               data-testmail-url="{{ TESTMAIL_URL|e }}"
               data-msg-error="{{ L_('TEXT:ERROR')|e }}"
+              data-msg-mail-timeout="{{ L_('MESSAGE:TESTMAIL_TIMEOUT')|e }}"
+              data-msg-mail-sending="{{ L_('TEXT:BUTTON_SENDING_TESTMAIL')|e }}"
               data-counter-left="{{ L_('MESSAGE:SETTINGS_COUNTER_LEFT')|e }}"
               data-counter-over="{{ L_('MESSAGE:SETTINGS_COUNTER_OVER')|e }}">
             <input type="hidden" name="settings_token" value="{{ TOKEN|e }}">
@@ -167,7 +169,8 @@
                                 <span><button type="button" class="button" id="settings-testmail">
                                     <i class="fa fa-paper-plane"></i> {{ L_('TEXT:BUTTON_SEND_TESTMAIL') }}
                                 </button></span>
-                                <div class="cp-setting-hint">{{ L_('TEXT:SEND_TESTMAIL') }}</div>
+                                {# the logged-in administrator's address (SettingsForm::testmailRecipient()) #}
+                                <div class="cp-setting-hint">{{ L_('MESSAGE:TESTMAIL_RECIPIENT')|format('<code>' ~ TESTMAIL_TO|e ~ '</code>') }}</div>
                             </div>
                         </div>
                         {% endif %}

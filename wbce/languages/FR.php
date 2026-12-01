@@ -80,6 +80,7 @@ $TEXT['BACKUP_MEDIA'] = 'Sauvegarde des fichiers media';
 $TEXT['BACKUP_WB_SPECIFIC'] = 'Sauvegarder uniquement les tables liées à WBCE CMS';
 $TEXT['BASIC'] = 'Classique';
 $TEXT['BLOCK'] = 'Bloc';
+$TEXT['BUTTON_SENDING_TESTMAIL'] = 'Sending test mail…';
 $TEXT['BUTTON_SEND_TESTMAIL'] = 'Check email configuration';
 $TEXT['CALENDAR'] = 'Calendrier';
 $TEXT['CANCEL'] = 'Annuler';

@@ -413,6 +413,8 @@ if (!function_exists('log_ok')) {
 }
 
 set_error_handler(function (int $errno, string $errstr, string $errfile, int $errline): bool {
+    // suppressed with @ — since PHP 8 the handler is called for those too
+    if (!(error_reporting() & $errno)) return true;
     if (str_contains($errstr, 'already defined')) return true;
     $short = str_replace(WB_PATH, '', $errfile);
     $cls   = ($errno & (E_ERROR | E_USER_ERROR)) ? 'err' : 'warn';

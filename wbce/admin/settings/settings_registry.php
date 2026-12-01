@@ -235,7 +235,10 @@ return [
                 'level'   => 'basic',
                 'type'    => 'select',
                 'label'   => 'SMTP Secure',
-                'options' => ['' => 'TEXT:NONE', 'TLS' => 'TLS', 'SSL' => 'SSL'],
+                // PHPMailer: 'tls' = STARTTLS (port 587), 'ssl' = SMTPS (465)
+                // — "TLS"/"SSL" alone were mixed up (SMTPS uses TLS, too);
+                // the stored values stay. settings.js sets the matching port.
+                'options' => ['' => 'TEXT:NONE', 'TLS' => 'STARTTLS (Port 587)', 'SSL' => 'SSL/TLS (Port 465)'],
                 'widget'  => ['customSelector' => 'title_only'],
                 'depends' => ['wbmailer_routine', 'smtp'],
             ],

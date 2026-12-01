@@ -1130,6 +1130,16 @@ input[type="radio"].switch-radio:disabled + label {
 .button:active {
     transform: translateY(1px);
 }
+/* A disabled button must look it (the settings page disables its buttons
+   while saving or sending the test mail). aria-busy: working, not blocked. */
+.button:disabled {
+    opacity: .6;
+    cursor: not-allowed;
+    transform: none;
+}
+.button[aria-busy="true"] {
+    cursor: progress;
+}
 .cp-main .button{
     min-width: auto;
 }

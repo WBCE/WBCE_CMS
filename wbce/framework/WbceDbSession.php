@@ -220,7 +220,13 @@ class WbceDbSession implements SessionHandlerInterface, SessionIdInterface, Sess
     {
         $cutoff  = time() - $maxAge;
         $deleted = 0;
+        // a shared temp dir holds the files of other sites and users too:
+        // only our own (where posix can tell; not on Windows)
+        $uid = function_exists('posix_geteuid') ? posix_geteuid() : null;
         foreach (@glob(rtrim($dir, '/\\') . '/' . $pattern) ?: [] as $file) {
+            if ($uid !== null && @fileowner($file) !== $uid) {
+                continue;
+            }
             $mtime = @filemtime($file);
             if ($mtime === false || $mtime >= $cutoff) {
                 continue;

@@ -176,6 +176,20 @@
         select?.addEventListener('change', () => { box.hidden = !select.value.startsWith('Etc/'); });
     });
 
+    // SMTP: the encryption brings its standard port (STARTTLS 587, SSL/TLS
+    // 465, none 25). A port of one's own (2525 …) is left alone.
+    const smtpSecure = form.querySelector('select[name="wbmailer_smtp_secure"]');
+    const smtpPort   = form.querySelector('input[name="wbmailer_smtp_port"]');
+    if (smtpSecure && smtpPort) {
+        const standardPort = { '': '25', TLS: '587', SSL: '465' };
+        smtpSecure.addEventListener('change', () => {
+            const port = standardPort[smtpSecure.value];
+            if (port && ['', '25', '465', '587'].includes(smtpPort.value.trim())) {
+                smtpPort.value = port;
+            }
+        });
+    }
+
     form.addEventListener('change', () => { dirty = true; refresh(); });
     form.addEventListener('input', () => { dirty = true; });
 
@@ -219,25 +233,38 @@
     // ── Requests ────────────────────────────────────────────────────────
 
     /** POST the form to url; resolves to {ok, message, errors}. */
-    const post = async (url) => {
+    // timeoutMs: give up after that long (the test mail) — the answer then
+    // says { timeout: true }; a 5xx answer says its status
+    const post = async (url, timeoutMs = 0) => {
         syncCodeEditors();
+        const abort = timeoutMs ? new AbortController() : null;
+        const timer = abort ? setTimeout(() => abort.abort(), timeoutMs) : null;
         try {
             const response = await fetch(url, {
                 method: 'POST',
                 body: new FormData(form),
                 credentials: 'same-origin',
                 headers: { 'X-Requested-With': 'fetch', 'Accept': 'application/json' },
+                signal: abort?.signal,
             });
             // session/token expired: SessionTimeout.js already shows the
             // sticky notice with the reload button — no second, vaguer toast
             if (window.WbceSession?.isDenied(response)) {
                 return { ok: false, denied: true, errors: {} };
             }
+            if (response.status >= 500) {
+                return { ok: false, status: response.status, message: form.dataset.msgError, errors: {} };
+            }
             const data = await response.json();
             return window.WbceSession?.isDenied(data) ? { ...data, denied: true, errors: {} } : data;
         } catch (e) {
+            if (e.name === 'AbortError') {
+                return { ok: false, timeout: true, message: form.dataset.msgError, errors: {} };
+            }
             // a PHP error instead of JSON
             return { ok: false, message: form.dataset.msgError, errors: {} };
+        } finally {
+            if (timer) clearTimeout(timer);
         }
     };
 
@@ -245,6 +272,23 @@
         busy = on;
         form.querySelectorAll('button[type=submit]').forEach((b) => { b.disabled = on; });
         if (mailBtn) mailBtn.disabled = on;
+    };
+
+    // While the test mail is under way (up to 45 s on a silent server) the
+    // button shows a spinner and says so — disabled alone looks frozen.
+    const mailIdle = mailBtn ? mailBtn.innerHTML : '';
+    const setMailSending = (on) => {
+        if (!mailBtn) return;
+        if (on) {
+            const spinner = document.createElement('span');
+            spinner.className = 'cp-spinner';
+            spinner.setAttribute('aria-hidden', 'true');
+            mailBtn.replaceChildren(spinner, ' ' + (form.dataset.msgMailSending || ''));
+            mailBtn.setAttribute('aria-busy', 'true');
+        } else {
+            mailBtn.innerHTML = mailIdle;
+            mailBtn.removeAttribute('aria-busy');
+        }
     };
 
     /** Save; true on success, 'reload' when the page reloads, false
@@ -290,12 +334,21 @@
     mailBtn?.addEventListener('click', async () => {
         if (busy) return;
         setBusy(true);
+        setMailSending(true);
         const saved = dirty ? await save({ quietSuccess: true }) : true;
         if (saved === 'reload') return;   // the mail would use the old page's token
         if (saved) {
-            const result = await post(form.dataset.testmailUrl);
-            if (!result.denied) toast(result.message, result.ok ? 'success' : 'error');
+            // the Mailer gives up after 15 s per step (connect, each reply);
+            // 45 s leaves room for a slow but working server
+            const result = await post(form.dataset.testmailUrl, 45000);
+            if (result.timeout || result.status >= 500) {
+                // no answer, or the web server / proxy gave up (504)
+                toast(form.dataset.msgMailTimeout, 'error');
+            } else if (!result.denied) {
+                toast(result.message, result.ok ? 'success' : 'error');
+            }
         }
+        setMailSending(false);
         setBusy(false);
     });
 })();

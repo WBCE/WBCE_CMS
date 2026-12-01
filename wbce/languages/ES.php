@@ -80,6 +80,7 @@ $TEXT['BACKUP_MEDIA'] = 'Copia de seguridad de los Medios';
 $TEXT['BACKUP_WB_SPECIFIC'] = 'Reserva solamente las tablas de WB';
 $TEXT['BASIC'] = 'Basico';
 $TEXT['BLOCK'] = 'Block';
+$TEXT['BUTTON_SENDING_TESTMAIL'] = 'Sending test mail…';
 $TEXT['BUTTON_SEND_TESTMAIL'] = 'Check email configuration';
 $TEXT['CALENDAR'] = 'Calender';
 $TEXT['CANCEL'] = 'Cancelar';

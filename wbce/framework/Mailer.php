@@ -26,6 +26,22 @@ use PHPMailer\PHPMailer\Exception;
 
 class Mailer extends PHPMailer
 {
+    /**
+     * Keep the SMTP server's last error reply (4xx/5xx), for the test mail
+     * (admin/settings/send_testmail.php). PHPMailer reports a refused login,
+     * a refused sender … all as "SMTP connect() failed" and drops what the
+     * server said ("535 5.7.8 Username and Password not accepted"), so the
+     * administrator could not tell what was wrong.
+     */
+    public static bool $captureServerReplies = false;
+    private static string $lastServerError = '';
+
+    /** The last 4xx/5xx reply of the SMTP server ('' if none) — see $captureServerReplies. */
+    public static function lastServerError(): string
+    {
+        return self::$lastServerError;
+    }
+
     public function __construct($exceptions = false)
     {
         parent::__construct($exceptions);
@@ -34,6 +50,22 @@ class Mailer extends PHPMailer
         $oMailer = $this;
         $oMailer->set('SMTPDebug', ((defined('DEBUG') && DEBUG) ? 2 : 0));   // Enable verbose debug output
         $oMailer->set('Debugoutput', 'error_log');
+
+        if (self::$captureServerReplies) {
+            // only the server's side of the dialogue is kept (never what the
+            // client sent — that includes the login)
+            self::$lastServerError = '';
+            $debug = (defined('DEBUG') && DEBUG);
+            $oMailer->set('SMTPDebug', 2);
+            $oMailer->set('Debugoutput', static function (string $line) use ($debug): void {
+                if (preg_match('/^SERVER -> CLIENT: ([45]\d\d\b.*)$/s', trim($line), $m)) {
+                    self::$lastServerError = trim(preg_replace('/\s+/', ' ', $m[1]));
+                }
+                if ($debug) {
+                    error_log($line);
+                }
+            });
+        }
 
         // ***************************************************
         //   set routine for sending emails (phpmail or smtp)
@@ -96,7 +128,12 @@ class Mailer extends PHPMailer
         //  set default mail formats
         // ***************************
         $oMailer->set('WordWrap', 80);
-        $oMailer->set('Timeout', 30);
+        // 15 s to connect and 15 s per server reply. Timelimit (SMTP reads)
+        // was PHPMailer's 300 s: with STARTTLS on port 465 the connection
+        // stands but no greeting comes, and the request hung for five
+        // minutes — longer than most proxy/FPM limits (a bare 504).
+        $oMailer->set('Timeout', 15);
+        $oMailer->getSMTPInstance()->Timelimit = 15;
         $oMailer->set('CharSet', defined('DEFAULT_CHARSET') ? DEFAULT_CHARSET : 'utf-8');
         $oMailer->SetLanguage((defined("LANGUAGE") ? strtolower(LANGUAGE) : 'en'), "language");
         $oMailer->IsHTML();   // Sets message type to HTML or plain.

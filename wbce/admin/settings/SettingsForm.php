@@ -506,6 +506,9 @@ final class SettingsForm
                 if ($name === 'server_email' && !$this->admin->validate_email($value)) {
                     return [null, L_('MESSAGE:USERS_INVALID_EMAIL')];
                 }
+                if ($name === 'server_email' && self::isPlaceholderEmail($value)) {
+                    return [null, L_('MESSAGE:SETTINGS_EMAIL_PLACEHOLDER')];
+                }
                 return [$value, null];
         }
         throw new LogicException("Settings registry: unknown type '{$def['type']}' for '{$name}'");
@@ -533,6 +536,51 @@ final class SettingsForm
                 $errors[$name] = L_('MESSAGE:SETTINGS_REQUIRED_FIELD');
             }
         }
+
+        // The two standard ports belong to one method each: STARTTLS on 465
+        // (or SMTPS on 587) hangs until the time limit and fails. Other
+        // ports (2525 …) stay free.
+        $secure = strtoupper($effective('wbmailer_smtp_secure'));
+        $port   = $effective('wbmailer_smtp_port');
+        if (!isset($errors['wbmailer_smtp_port'])
+            && (($secure === 'TLS' && $port === '465') || ($secure === 'SSL' && $port === '587'))) {
+            $errors['wbmailer_smtp_port'] = L_('MESSAGE:SETTINGS_SMTP_PORT_MISMATCH');
+        }
+    }
+
+    /**
+     * Where the test mail goes: the logged-in administrator's own address
+     * (the sender address is often a noreply@ nobody reads), the sender
+     * address if the account has no valid one or a placeholder. Shown beside the button and
+     * used by send_testmail.php — the same address in both places.
+     */
+    public static function testmailRecipient(object $admin): string
+    {
+        $email = (string) $admin->get_email();
+        return ($email !== '' && $admin->validate_email($email) && !self::isPlaceholderEmail($email))
+            ? $email
+            : (string) SERVER_EMAIL;
+    }
+
+    /**
+     * A reserved domain that never sends or receives mail (RFC 2606/6761):
+     * example.com/.net/.org and below, the TLDs .example, .test, .invalid,
+     * .localhost, and localhost itself. As sender address it made every
+     * test mail fail — or seem to arrive nowhere (forum, beach).
+     */
+    public static function isPlaceholderEmail(string $email): bool
+    {
+        $domain = strtolower(rtrim(substr((string) strrchr($email, '@'), 1), '.'));
+        if ($domain === '') {
+            return false;
+        }
+        if ($domain === 'localhost') {
+            return true;
+        }
+        if (preg_match('/(^|\.)example\.(com|net|org)$/', $domain)) {
+            return true;
+        }
+        return (bool) preg_match('/\.(example|test|invalid|localhost)$/', $domain);
     }
 
     /** Never the administrators group; a non-admin only a group within his
