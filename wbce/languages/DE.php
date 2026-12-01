@@ -80,6 +80,7 @@ $TEXT['BACKUP_MEDIA'] = 'Dateien sichern';
 $TEXT['BACKUP_WB_SPECIFIC'] = 'nur Tabellen dieser Website sichern';
 $TEXT['BASIC'] = 'Einfach';
 $TEXT['BLOCK'] = 'Block';
+$TEXT['BUTTON_SENDING_TESTMAIL'] = 'Testmail wird gesendet …';
 $TEXT['BUTTON_SEND_TESTMAIL'] = 'E-Mail-Konfiguration testen';
 $TEXT['CALENDAR'] = 'Kalender';
 $TEXT['CANCEL'] = 'Abbrechen';

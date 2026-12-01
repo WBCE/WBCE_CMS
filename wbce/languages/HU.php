@@ -80,6 +80,7 @@ $TEXT['BACKUP_MEDIA'] = 'Biztonsági mentés Média';
 $TEXT['BACKUP_WB_SPECIFIC'] = 'Csak WB specifikus adatbázis tábla mentése';
 $TEXT['BASIC'] = 'Alap';
 $TEXT['BLOCK'] = 'Blokk';
+$TEXT['BUTTON_SENDING_TESTMAIL'] = 'Sending test mail…';
 $TEXT['BUTTON_SEND_TESTMAIL'] = 'Check email configuration';
 $TEXT['CALENDAR'] = 'Naptár';
 $TEXT['CANCEL'] = 'Mégse';

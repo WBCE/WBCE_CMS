@@ -80,6 +80,7 @@ $TEXT['BACKUP_MEDIA'] = 'Εφεδρικά Μέσα';
 $TEXT['BACKUP_WB_SPECIFIC'] = 'Δημιουργήστε αντίγραφα ασφαλείας μόνο για πίνακες WB';
 $TEXT['BASIC'] = 'Βασικός';
 $TEXT['BLOCK'] = 'Μπλοκαρισμένος';
+$TEXT['BUTTON_SENDING_TESTMAIL'] = 'Αποστολή δοκιμαστικού email…';
 $TEXT['BUTTON_SEND_TESTMAIL'] = 'Ελέγξτε τη διαμόρφωση email';
 $TEXT['CALENDAR'] = 'Ημερολόγιο';
 $TEXT['CANCEL'] = 'Ακύρωση';

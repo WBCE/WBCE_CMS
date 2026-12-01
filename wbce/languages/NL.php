@@ -80,6 +80,7 @@ $TEXT['BACKUP_MEDIA'] = 'Backup van de Media-map maken';
 $TEXT['BACKUP_WB_SPECIFIC'] = 'Backup van alleen WB-gerelateerde tabellen';
 $TEXT['BASIC'] = 'Basis';
 $TEXT['BLOCK'] = 'Blok';
+$TEXT['BUTTON_SENDING_TESTMAIL'] = 'Sending test mail…';
 $TEXT['BUTTON_SEND_TESTMAIL'] = 'Check email configuration';
 $TEXT['CALENDAR'] = 'Kalender';
 $TEXT['CANCEL'] = 'Annuleren';

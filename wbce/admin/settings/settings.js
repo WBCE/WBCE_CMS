@@ -274,6 +274,23 @@
         if (mailBtn) mailBtn.disabled = on;
     };
 
+    // While the test mail is under way (up to 45 s on a silent server) the
+    // button shows a spinner and says so — disabled alone looks frozen.
+    const mailIdle = mailBtn ? mailBtn.innerHTML : '';
+    const setMailSending = (on) => {
+        if (!mailBtn) return;
+        if (on) {
+            const spinner = document.createElement('span');
+            spinner.className = 'cp-spinner';
+            spinner.setAttribute('aria-hidden', 'true');
+            mailBtn.replaceChildren(spinner, ' ' + (form.dataset.msgMailSending || ''));
+            mailBtn.setAttribute('aria-busy', 'true');
+        } else {
+            mailBtn.innerHTML = mailIdle;
+            mailBtn.removeAttribute('aria-busy');
+        }
+    };
+
     /** Save; true on success, 'reload' when the page reloads, false
      *  otherwise. Toasts only what the caller should see. */
     const save = async ({ quietSuccess = false } = {}) => {
@@ -317,6 +334,7 @@
     mailBtn?.addEventListener('click', async () => {
         if (busy) return;
         setBusy(true);
+        setMailSending(true);
         const saved = dirty ? await save({ quietSuccess: true }) : true;
         if (saved === 'reload') return;   // the mail would use the old page's token
         if (saved) {
@@ -330,6 +348,7 @@
                 toast(result.message, result.ok ? 'success' : 'error');
             }
         }
+        setMailSending(false);
         setBusy(false);
     });
 })();

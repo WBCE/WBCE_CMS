@@ -80,6 +80,7 @@ $TEXT['BACKUP_MEDIA'] = 'Резервное копирование файлов'
 $TEXT['BACKUP_WB_SPECIFIC'] = 'Резервное копирование только таблиц CMS';
 $TEXT['BASIC'] = 'Основные';
 $TEXT['BLOCK'] = 'Блокировать';
+$TEXT['BUTTON_SENDING_TESTMAIL'] = 'Отправка тестового письма…';
 $TEXT['BUTTON_SEND_TESTMAIL'] = 'Проверить настройки e-mail';
 $TEXT['CALENDAR'] = 'Календарь';
 $TEXT['CANCEL'] = 'Отменить';
