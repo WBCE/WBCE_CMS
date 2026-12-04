@@ -741,6 +741,10 @@ label.cp-required::after,
     max-width: none;
 }
 
+/* "Add page" (pages_add.twig): its checkboxes — groups, "show advanced
+   options", "go to the new page" — at 85% of .cb (.78rem) */
+#page-add-form .cb { font-size: .66rem; }
+
 /* A column of checkboxes (page settings: groups) */
 .cp-checklist {
     display: flex;

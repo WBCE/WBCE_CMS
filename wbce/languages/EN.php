@@ -152,6 +152,7 @@ $TEXT['FROM'] = 'From';
 $TEXT['FRONTEND'] = 'Frontend';
 $TEXT['FULL_NAME'] = 'Full Name';
 $TEXT['FUNCTION'] = 'Function';
+$TEXT['GO_TO_NEW_PAGE'] = 'Go to the new page';
 $TEXT['GROUP'] = 'Group';
 $TEXT['HEADER'] = 'Header';
 $TEXT['HEADING'] = 'Heading';

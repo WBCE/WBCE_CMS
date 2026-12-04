@@ -1,0 +1,154 @@
+{#
+    pages_add.twig — "add page" (admin/pages/index.php), the form only:
+    the heading above it stays in the theme's pages.htt, which takes this
+    as {ADD_PAGE}.
+
+    Two columns like the page settings (pages_settings.twig):
+      main  — menu title, parent, type; "show advanced options" adds
+              filename (below it the link the page will get, add_link.php)
+              and the "SEO settings" group — page title, description,
+              keywords (where wbSeoTool shows them), with its counters —
+              after the menu title, and menu and language after the type;
+              all may stay empty
+      aside — visibility, below it the groups that may edit the page in
+              the backend (who may view it: the user's own groups, as
+              before; changed later in the page settings)
+
+    Behaviour in admin/pages/page_settings.js: fetch save (add_save.php), errors
+    at the fields, then on to the new page's modify.php — or, with "go to
+    the new page" off, back to the page tree. "Add child page"
+    in the page tree selects the parent here (WbcePageAdd.setParent()).
+
+    The backend's Twig runs WITHOUT autoescape: every value gets |e.
+#}
+
+{% import '_page_fields.inc.twig' as pf %}
+
+<form id="page-add-form" name="add" method="post" action="{{ SAVE_URL|e }}" novalidate autocomplete="off"
+      data-link-url="{{ LINK_URL|e }}" data-msg-error="{{ L_('TEXT:ERROR')|e }}"
+      data-counter-left="{{ L_('MESSAGE:SETTINGS_COUNTER_LEFT')|e }}"
+      data-counter-over="{{ L_('MESSAGE:SETTINGS_COUNTER_OVER')|e }}">
+    {{ FTAN|raw }}
+
+    <div class="cp-settings">
+        <div class="cp-toggle-section">
+            <section class="has-aside">
+
+                {# ═══════ MAIN ═══════════════════════════════════════════════ #}
+                <div class="cp-card-main cp-fields-full">
+
+                    <div class="cp-setting-row" data-field="menu_title">
+                        <label class="cp-setting-name cp-required" for="pa_menu_title">{{ L_('TEXT:MENU_TITLE') }}</label>
+                        <div class="cp-setting-value">
+                            <input type="text" name="menu_title" id="pa_menu_title" maxlength="255" required
+                                value="{{ VALUES.menu_title|e }}">
+                            <div class="cp-setting-error" hidden></div>
+                        </div>
+                    </div>
+
+                    {# ── advanced: filename, SEO settings ── #}
+                    <div class="cp-setting-row" data-field="link" data-advanced hidden>
+                        <label class="cp-setting-name" for="pa_link">{{ L_('TEXT:FILENAME') }}</label>
+                        <div class="cp-setting-value">
+                            <div class="cp-input-suffix">
+                                <input type="text" name="link" id="pa_link" maxlength="255" value="{{ VALUES.link|e }}" spellcheck="false"
+                                    aria-describedby="pa_link_preview">
+                                <span>{{ getSetting('page_extension')|e }}</span>
+                            </div>
+                            {# the link the page will get; page_settings.js keeps it current #}
+                            <div class="cp-link-preview" id="pa_link_preview"
+                                 data-dir="{{ getSetting('pages_directory')|e }}"
+                                 data-ext="{{ getSetting('page_extension')|e }}"
+                                 data-spacer="{{ getSetting('page_spacer')|e }}">
+                                <span class="cp-link-path">{{ getSetting('pages_directory')|e }}/</span><b class="cp-link-file">…</b><span class="cp-link-ext">{{ getSetting('page_extension')|e }}</span>
+                                <span class="cp-link-note" hidden></span>
+                            </div>
+                            <div class="cp-setting-error" hidden></div>
+                        </div>
+                    </div>
+
+                    {# SEO settings: what search engines and the browser tab show (as in pages_settings.twig) #}
+                    <div class="cp-subgroup" data-advanced hidden>
+                    <div class="cp-subgroup-head">{{ L_('HEADING:SEO_SETTINGS') }}</div>
+
+                    {{ pf.seo(VALUES, 'pa') }}
+                    </div>{# /cp-subgroup #}
+
+                    <div class="cp-setting-row" data-field="parent">
+                        <label class="cp-setting-name" for="pa_parent">{{ L_('TEXT:PARENT') }}</label>
+                        <div class="cp-setting-value">
+                            {{ pf.select('parent', VALUES.parent, SELECTS.parent, 'pa') }}
+                            <div class="cp-setting-error" hidden></div>
+                        </div>
+                    </div>
+
+                    <div class="cp-setting-row" data-field="type">
+                        <label class="cp-setting-name" for="pa_type">{{ L_('TEXT:TYPE') }}</label>
+                        <div class="cp-setting-value">
+                            {{ pf.select('type', VALUES.type, SELECTS.type, 'pa') }}
+                            <div class="cp-setting-error" hidden></div>
+                        </div>
+                    </div>
+
+                    {# ── advanced: menu, language (where switched on) ── #}
+                    {% if getSetting('multiple_menus') %}
+                    <div class="cp-setting-row" data-field="menu" data-advanced hidden>
+                        <label class="cp-setting-name" for="pa_menu">{{ L_('TEXT:MENU') }}</label>
+                        <div class="cp-setting-value">
+                            {{ pf.select('menu', VALUES.menu, SELECTS.menu, 'pa') }}
+                            <div class="cp-setting-error" hidden></div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    {% if getSetting('page_languages') %}
+                    <div class="cp-setting-row" data-field="language" data-advanced hidden>
+                        <label class="cp-setting-name" for="pa_language">{{ L_('TEXT:LANGUAGE') }}</label>
+                        <div class="cp-setting-value">
+                            {{ pf.select('language', VALUES.language, SELECTS.language, 'pa') }}
+                            <div class="cp-setting-error" hidden></div>
+                        </div>
+                    </div>
+                    {% endif %}
+
+                    <div class="cp-setting-row wide">
+                        <label class="cb" for="pa_advanced">
+                            <input type="checkbox" id="pa_advanced" data-remember="wbce.pageAdd.advanced"> {{ L_('TEXT:SHOW_ADVANCED') }}
+                        </label>
+                    </div>
+
+                </div>{# /cp-card-main #}
+
+                {# ═══════ ASIDE ══════════════════════════════════════════════ #}
+                <div class="cp-card-aside">
+
+                    <div class="cp-setting-row" data-field="visibility">
+                        <label class="cp-setting-name" for="pa_visibility">{{ L_('TEXT:VISIBILITY') }}</label>
+                        <div class="cp-setting-value">
+                            {{ pf.select('visibility', VALUES.visibility, SELECTS.visibility, 'pa') }}
+                            <div class="cp-setting-error" hidden></div>
+                        </div>
+                    </div>
+
+                    <div class="cp-setting-row" data-field="admin_groups">
+                        <span class="cp-setting-name">{{ L_('TEXT:ADMINISTRATORS') }}</span>
+                        <div class="cp-setting-value">
+                            {{ pf.groups('admin_groups', GROUPS.admin, 'pa') }}
+                            <div class="cp-setting-error" hidden></div>
+                        </div>
+                    </div>
+
+                </div>{# /cp-card-aside #}
+
+            </section>
+
+            <div class="cp-buttons-row">
+                {# off: the page is added, the page tree stays (remembered: data-remember, page_settings.js) #}
+                <label class="cb pos-right" for="pa_open_page">
+                    <input type="checkbox" name="open_page" id="pa_open_page" value="1" checked data-remember="wbce.pageAdd.openPage"> {{ L_('TEXT:GO_TO_NEW_PAGE') }}
+                </label>
+                <button type="submit" class="button ico-add pos-right">{{ L_('TEXT:ADD') }}</button>
+            </div>
+        </div>
+    </div>
+</form>

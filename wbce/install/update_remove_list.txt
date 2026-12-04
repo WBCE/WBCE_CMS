@@ -50,6 +50,7 @@
 [ADMIN]/groups/add.php            // 1.7.0 refactor
 [ADMIN]/groups/groups.php         // 1.7.0 refactor
 [ADMIN]/pages/settings2.php       // 1.7.0: saved by settings_save.php (fetch)
+[ADMIN]/pages/eggsurplus.js       // 1.7.0: add_child_page() is in page_settings.js
 
 # Framework
 [FRAMEWORK]/I.php                        // replaced by framework/Assets/I.php (AssetQueue shim)

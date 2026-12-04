@@ -152,6 +152,7 @@ $TEXT['FROM'] = 'Van';
 $TEXT['FRONTEND'] = 'Website';
 $TEXT['FULL_NAME'] = 'Volledige naam';
 $TEXT['FUNCTION'] = 'Functie';
+$TEXT['GO_TO_NEW_PAGE'] = 'Naar de nieuwe pagina gaan';
 $TEXT['GROUP'] = 'Groep';
 $TEXT['HEADER'] = 'Header';
 $TEXT['HEADING'] = 'Titel';
