@@ -20,6 +20,11 @@
 
 {% macro field(name, f) %}
     {% set id = 'set_' ~ name %}
+    {# a counted field sits in .cp-counted with its counter (CharCounter.js);
+       the counter follows wbSeoTool (seoField()) #}
+    {% set counter = (f.seo ?? '') in ['title', 'description'] ? seoField(f.seo) : null %}
+    {% set described = counter ? ' aria-describedby="' ~ id ~ '_counter"' : '' %}
+    {% if counter %}<div class="cp-counted">{% endif %}
     {% if f.type == 'bool' %}
         <input type="hidden" name="{{ name }}" value="{{ f.values[1]|e }}">
         <span>
@@ -62,7 +67,7 @@
         <input type="password" name="{{ name }}" id="{{ id }}" value="" autocomplete="new-password"
                placeholder="{{ f.is_set ? '••••••••' : '' }}">
     {% elseif f.type == 'textarea' %}
-        <textarea name="{{ name }}" id="{{ id }}" rows="3"{% if f.mono ?? false %} class="cp-mono"{% endif %}>{{ f.value|e }}</textarea>
+        <textarea name="{{ name }}" id="{{ id }}" rows="3"{% if f.mono ?? false %} class="cp-mono"{% endif %}{{ described|raw }}>{{ f.value|e }}</textarea>
     {% elseif f.type == 'html' %}
         {# |e matters here most: a "</textarea>" in the stored HTML would
            otherwise end the field and spill into the page #}
@@ -87,13 +92,14 @@
         </table>
     {% else %}
         {% set cls = [(f.wide ?? false) ? 'cp-full', (f.mono ?? false) ? 'cp-mono']|filter(c => c) %}
-        <input type="text" name="{{ name }}" id="{{ id }}" value="{{ f.value|e }}"{% if cls %} class="{{ cls|join(' ') }}"{% endif %}>
+        <input type="text" name="{{ name }}" id="{{ id }}" value="{{ f.value|e }}"{% if cls %} class="{{ cls|join(' ') }}"{% endif %}{{ described|raw }}>
     {% endif %}
-    {% if f.counter is defined %}
-        {# filled by settings.js; limits from wbSeoTool's seo_cfg #}
-        <div class="cp-counter" data-for="{{ id }}"
-             data-min="{{ f.counter.min }}" data-optimum="{{ f.counter.optimum }}"
-             data-remaining="{{ f.counter.remaining ? 1 : 0 }}"></div>
+    {% if counter %}
+        {# filled by include/CharCounter/CharCounter.js; limits from wbSeoTool's seo_cfg #}
+        <div class="cp-counter" id="{{ id }}_counter" data-for="{{ id }}"
+             data-min="{{ counter.min }}" data-optimum="{{ counter.optimum }}"
+             data-remaining="{{ counter.remaining ? 1 : 0 }}"></div>
+    </div>
     {% endif %}
 {% endmacro %}
 {% import _self as settings %}
@@ -141,10 +147,14 @@
                         {% endif %}
 
                         {% for name, f in section.fields %}
+                        {# keywords: left out while wbSeoTool switches them off, else
+                           under the tool's own name, if it has one (seoField()) #}
+                        {% set kw = (f.seo ?? '') == 'keywords' ? seoField('keywords') : '' %}
+                        {% if kw is not null %}
                         <div class="cp-setting-row" data-field="{{ name }}"
                              {% if f.advanced %}data-advanced{% endif %}
                              {% if f.depends is defined %}data-depends="{{ f.depends[0]|e }}" data-depends-value="{{ f.depends[1]|e }}"{% endif %}>
-                            <label class="cp-setting-name" for="set_{{ name }}">{{ L_(f.label) }}</label>
+                            <label class="cp-setting-name" for="set_{{ name }}">{{ kw ?: L_(f.label) }}</label>
                             <div class="cp-setting-value">
                                 {{ settings.field(name, f) }}
                                 {% if f.hint is defined %}
@@ -160,6 +170,7 @@
                                 <div class="cp-setting-error" hidden></div>
                             </div>
                         </div>
+                        {% endif %}
                         {% endfor %}
 
                         {% if key == 'mailer' %}

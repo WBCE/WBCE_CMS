@@ -42,11 +42,10 @@
  *
  * wbSeoTool (only while the module is installed; its config is the JSON
  * setting 'seo_cfg'):
- *   counter   seo_cfg key (iTitleCount, iDescriptionCount) — a character
- *             counter under the field, coloured by its minimum/optimum,
- *             shown only while that counter is switched on in the tool
- *   seo_label true — the label becomes the tool's own name for the
- *             keywords field (keywordsConfig.wordReplace), if not "keywords"
+ *   seo       title, description or keywords — the template asks
+ *             seoField() (Twig): title/description get a character counter
+ *             while the tool has it switched on; keywords is left out while
+ *             the tool switches it off and takes the tool's own name for it
  *
  * Select presentation (wbeSelect, include/wbeSelect):
  *   badge     true — the option value as a badge on the right (data-right);
@@ -68,11 +67,11 @@ return [
         'fields'  => [
             // counters and the keywords field follow wbSeoTool, if installed
             'website_title'       => ['level' => 'basic', 'type' => 'text',     'label' => 'TEXT:WEBSITE_TITLE',
-                                      'wide' => true, 'mono' => true, 'counter' => 'iTitleCount'],
+                                      'wide' => true, 'mono' => true, 'seo' => 'title'],
             'website_description' => ['level' => 'basic', 'type' => 'textarea', 'label' => 'TEXT:WEBSITE_DESCRIPTION',
-                                      'mono' => true, 'counter' => 'iDescriptionCount'],
+                                      'mono' => true, 'seo' => 'description'],
             'website_keywords'    => ['level' => 'basic', 'type' => 'textarea', 'label' => 'TEXT:WEBSITE_KEYWORDS',
-                                      'mono' => true, 'guard' => 'seo_keywords', 'seo_label' => true],
+                                      'mono' => true, 'seo' => 'keywords'],
             'website_header'      => ['level' => 'basic', 'type' => 'html',     'label' => 'TEXT:WEBSITE_HEADER'],
             'website_footer'      => ['level' => 'basic', 'type' => 'html',     'label' => 'TEXT:WEBSITE_FOOTER'],
         ],

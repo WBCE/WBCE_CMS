@@ -608,16 +608,66 @@ label.cp-required::after,
     font-family: var(--font-mono);
 }
 
-/* Character counter, right-aligned under its field */
-.cp-counter {
-    align-self: flex-end;
-    font-family: var(--font-mono);   /* digits keep their width while typing */
-    font-size: .72rem;
-    line-height: 1.4;
-    white-space: nowrap;
+/* Character counter inside its field (include/CharCounter/CharCounter.js):
+   "length / optimum" in the corner, a thin bar along the lower edge —
+   painted by the script as the field's own background, so it always runs
+   the field's full width. is-empty (nothing entered) grey over the whole
+   bar, is-short (below minimum) yellow, is-good green, is-over (above
+   optimum) red. Text colours keep AA contrast; the bar uses brighter
+   tones. A theme may re-point the variables. */
+.cp-counted {
+    --cc-short:      var(--warning);
+    --cc-good:       var(--success);
+    --cc-over:       var(--danger);
+    --cc-empty:      #9c9c9c;
+    --cc-bar-short:  #f0b429;
+    --cc-bar-good:   #3fa34d;
+    --cc-bar-over:   var(--danger);
+    --cc-bar-empty:  var(--cc-empty);
+    --cc-bar-track:  var(--border);
+    --cc-bar-height: 3px;
+    position: relative;
+    width: 100%;
 }
-.cp-counter.is-good { color: var(--success); }
-.cp-counter.is-bad  { color: var(--danger); }
+/* block, no margin: the wrapper is exactly the field (an inline-block
+   textarea leaves a baseline gap below it) */
+.cp-setting-value .cp-counted > :is(input[type="text"], textarea) {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    box-sizing: border-box;
+}
+/* room for the number: beside it in an input, below it in a textarea */
+.cp-setting-value .cp-counted > input[type="text"] { padding-right: 90px; }
+.cp-setting-value .cp-counted > textarea           { padding-bottom: 1.3rem; }
+
+.cp-counter {
+    position: absolute;
+    /* the same in input and textarea, so the numbers of stacked fields
+       line up */
+    right: 12px;
+    bottom: 8px;
+    font-family: var(--font-mono);   /* digits keep their width while typing */
+    font-size: .68rem;
+    line-height: 1;
+    white-space: nowrap;
+    pointer-events: none;            /* clicks reach the field */
+    color: var(--text-muted);
+    /* half-transparent at rest, full while the field is being edited */
+    opacity: .5;
+    transition: opacity .15s ease;
+}
+.cp-counted:focus-within .cp-counter { opacity: 1; }
+.cp-counted:has(> input) .cp-counter {
+    bottom: 50%;
+    transform: translateY(50%);
+}
+
+.cp-counter.is-empty { color: var(--cc-empty); }
+.cp-counter.is-short { color: var(--cc-short); }
+.cp-counter.is-good  { color: var(--cc-good); }
+.cp-counter.is-over  { color: var(--cc-over); font-weight: 700; }
 
 /* Code fields (CodeMirror_Config without toolbar) look like the other
    fields: same frame, same minimum height as a 3-row textarea */

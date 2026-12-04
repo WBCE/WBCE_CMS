@@ -42,10 +42,6 @@ final class SettingsForm
     /** @var array<string, array<string, string>> options() cache */
     private array $optionCache = [];
 
-    /** wbSeoTool's config (seo_cfg); false = not looked up yet,
-     *  null = module not installed */
-    private array|null|false $seo = false;
-
     /**
      * @param array  $registry  The array settings_registry.php returns
      * @param object $admin     The Admin instance (tests pass a stand-in
@@ -90,70 +86,8 @@ final class SettingsForm
             // that holds the rest of the search configuration
             'search_tool' => is_file(WB_PATH . '/modules/wbce_search/tool.php')
                              && $this->admin->hasToolPermission('wbce_search'),
-            // wbSeoTool can switch the keywords meta field off; without
-            // the module the field is always there
-            'seo_keywords' => ($seo = $this->seoConfig()) === null || !empty($seo['keywordsConfig']['use']),
             default       => throw new LogicException("Settings registry: unknown guard '{$name}'"),
         };
-    }
-
-    /**
-     * wbSeoTool's settings (stored as JSON in {TP}settings 'seo_cfg'), or
-     * null when the module is not installed. The settings page follows
-     * them, so both screens judge titles and descriptions alike.
-     */
-    public function seoConfig(): ?array
-    {
-        if ($this->seo === false) {
-            $installed = (int) $GLOBALS['database']->fetchValue(
-                "SELECT COUNT(*) FROM `{TP}addons` WHERE `type` = 'module' AND `directory` = ?",
-                ['wbSeoTool']
-            ) > 0;
-            $cfg       = $installed ? json_decode((string) Settings::get('seo_cfg', ''), true) : null;
-            $this->seo = is_array($cfg) ? $cfg : null;
-        }
-        return $this->seo;
-    }
-
-    /** Use this seo_cfg instead of looking it up (null = module absent). */
-    public function useSeoConfig(?array $cfg): self
-    {
-        $this->seo = $cfg;
-        return $this;
-    }
-
-    /**
-     * The character counter for a field with 'counter' => <seo_cfg key>:
-     * min/optimum/max and whether to show the remaining characters; null
-     * when the module is absent or the counter is switched off there.
-     *
-     * @return array{min: int, optimum: int, max: int, remaining: bool}|null
-     */
-    private function counterFor(string $key): ?array
-    {
-        $seo = $this->seoConfig();
-        $cfg = $seo[$key] ?? null;
-        if (!is_array($cfg) || empty($cfg['use'])) {
-            return null;
-        }
-        return [
-            'min'       => (int) ($cfg['minimum'] ?? 0),
-            'optimum'   => (int) ($cfg['optimum'] ?? 0),
-            'max'       => (int) ($cfg['maximum'] ?? 0),
-            'remaining' => !empty($seo['bUseRemainingChars']),
-        ];
-    }
-
-    /** The keywords field's label: wbSeoTool's own name for it, when it
-     *  gives one other than "keywords". Labels are printed raw (core
-     *  language strings carry entities like &#8217;), so this one — typed
-     *  into the tool, stored in the database — is escaped here. */
-    private function keywordsLabel(string $default): string
-    {
-        $word = trim((string) ($this->seoConfig()['keywordsConfig']['wordReplace'] ?? ''));
-        return ($word !== '' && strcasecmp($word, 'keywords') !== 0)
-            ? htmlspecialchars($word, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8')
-            : $default;
     }
 
     // ── Rendering ───────────────────────────────────────────────────────────
@@ -177,15 +111,6 @@ final class SettingsForm
                 }
                 $def['value']    = $this->currentValue($name, $def);
                 $def['advanced'] = self::LEVELS[$def['level']] > self::LEVEL_BASIC;
-                if (isset($def['counter'])) {
-                    $def['counter'] = $this->counterFor($def['counter']);
-                    if ($def['counter'] === null) {
-                        unset($def['counter']);
-                    }
-                }
-                if (!empty($def['seo_label'])) {
-                    $def['label'] = $this->keywordsLabel(L_($def['label']));
-                }
                 // the hint under the field: $HINT['SETTINGS_<NAME>'] in the
                 // language files. Lang::has() first — L_() would make a text
                 // up from the key name where there is none.

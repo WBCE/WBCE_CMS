@@ -27,6 +27,7 @@ $form   = new SettingsForm(require __DIR__ . '/settings_registry.php', $admin);
 
 Alerts::ensureToastAssets();
 I::loadPlugin('include/wbeSelect');
+I::loadPlugin('include/CharCounter');
 I::insertJsFile(ADMIN_URL . '/settings/settings.js', 'BODY BTM-');
 
 // include/PHPMailer/config_mail.php overrides the mail settings — say so,
