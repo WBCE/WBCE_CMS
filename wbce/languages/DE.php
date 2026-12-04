@@ -440,6 +440,7 @@ $HEADING['MY_EMAIL'] = 'E-Mail-Adresse';
 $HEADING['MY_PASSWORD'] = 'Passwort';
 $HEADING['MY_SETTINGS'] = 'Einstellungen';
 $HEADING['SEARCH_SETTINGS'] = 'Einstellungen für die Suche';
+$HEADING['SEO_SETTINGS'] = 'SEO-Einstellungen';
 $HEADING['SERVER_SETTINGS'] = 'Servereinstellungen';
 $HEADING['TEMPLATE_DETAILS'] = 'Details zum Template';
 $HEADING['UNINSTALL_LANGUAGE'] = 'Sprache deinstallieren';

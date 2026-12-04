@@ -435,6 +435,7 @@ $HEADING['MY_EMAIL'] = 'Mój e-mail';
 $HEADING['MY_PASSWORD'] = 'Moje hasło';
 $HEADING['MY_SETTINGS'] = 'Moje ustawienia';
 $HEADING['SEARCH_SETTINGS'] = 'Ustawienia wyszukiwania';
+$HEADING['SEO_SETTINGS'] = 'Ustawienia SEO';
 $HEADING['SERVER_SETTINGS'] = 'Ustawienia serwera';
 $HEADING['TEMPLATE_DETAILS'] = 'Szczególy szablonu';
 $HEADING['UNINSTALL_LANGUAGE'] = 'Odinstaluj język';

@@ -1,0 +1,211 @@
+{#
+    pages_settings.twig — page settings (admin/pages/settings.php)
+
+    Two columns like "My data" (preferences.twig):
+      main  — menu title, filename, parent; the "SEO settings" group
+              (page title, description, keywords); then the selects
+              (target, template, menu, language, page code) and search
+      aside — visibility, below it the groups that may edit the page in
+              the backend and the groups that may view it (the latter only
+              with visibility "private" or "registered")
+
+    Behaviour in admin/pages/page_settings.js: fetch save without reload
+    (settings_save.php), errors at the fields, "save & back" goes to the page
+    tree after a successful save, leaving with unsaved changes asks first.
+
+    The backend's Twig runs WITHOUT autoescape: every value gets |e.
+#}
+
+{% import '_page_fields.inc.twig' as ps %}
+
+{# Header as on the other admin/pages screens (pages_sections.htt,
+   pages_modify.htt) — same markup in every theme; admin/pages gets its
+   own redesign after 1.7.0 #}
+<section id="page-settings">
+    <h2 class="page_titel"> {{ L_('HEADING:MODIFY_PAGE_SETTINGS') }}
+        <div class="headline-link">
+            {%- if MODIFY_URL %} <a href="{{ MODIFY_URL|e }}"> <i class="fa fa-edit"></i> {{ L_('HEADING:MODIFY_PAGE') }} </a>{% endif %}
+            {%- if MODIFY_URL and SECTIONS_URL %} <span>&nbsp;&nbsp;|&nbsp;&nbsp;</span>{% endif %}
+            {%- if SECTIONS_URL %} <a href="{{ SECTIONS_URL|e }}"> <i class="fa fa-bars"></i> {{ L_('HEADING:MANAGE_SECTIONS') }} </a>{% endif %}
+        </div>
+    </h2>
+
+    <h2{% if not MODIFIED %} class="hide"{% endif %}>
+        {{ L_('TEXT:CURRENT_PAGE') }}: <b id="ps_head_title">{{ VALUES.page_title|e }}</b> &nbsp;&nbsp;|&nbsp;&nbsp; PageID: <b>{{ PAGE_ID }}</b>
+        {%- if MODIFIED %} &nbsp;&nbsp;|&nbsp;&nbsp; <i>{{ L_('MESSAGE:PAGES_LAST_MODIFIED') }}: {{ MODIFIED.name|e }} ({{ MODIFIED.username|e }}) - {{ MODIFIED.when|e }}</i>{% endif %}
+    </h2>
+</section>
+
+<section class="cp-main" id="wbce-page-settings">
+    <div class="cp-pane-inlay">
+        <noscript><div class="alert alert-danger">JavaScript is required to save the page settings.</div></noscript>
+
+        <form id="page-settings-form" method="post" action="{{ SAVE_URL|e }}" novalidate autocomplete="off"
+              data-link-url="{{ LINK_URL|e }}" data-back-url="{{ BACK_URL|e }}"
+              data-msg-error="{{ L_('TEXT:ERROR')|e }}"
+              data-counter-left="{{ L_('MESSAGE:SETTINGS_COUNTER_LEFT')|e }}"
+              data-counter-over="{{ L_('MESSAGE:SETTINGS_COUNTER_OVER')|e }}">
+            <input type="hidden" name="page_token" value="{{ TOKEN|e }}">
+
+            <div class="cp-settings">
+                <div class="cp-toggle-section">
+                    <section class="has-aside">
+
+                        {# ═══════ MAIN ═══════════════════════════════════════════════ #}
+                        <div class="cp-card-main cp-fields-full">
+
+                            <div class="cp-setting-row" data-field="menu_title">
+                                <label class="cp-setting-name cp-required" for="ps_menu_title">{{ L_('TEXT:MENU_TITLE') }}</label>
+                                <div class="cp-setting-value">
+                                    <input type="text" name="menu_title" id="ps_menu_title" maxlength="255" required value="{{ VALUES.menu_title|e }}">
+                                    <div class="cp-setting-error" hidden></div>
+                                </div>
+                            </div>
+
+                            <div class="cp-setting-row" data-field="link">
+                                <label class="cp-setting-name cp-required" for="ps_link">{{ L_('TEXT:FILENAME') }}</label>
+                                <div class="cp-setting-value">
+                                    <div class="cp-input-suffix">
+                                        <input type="text" name="link" id="ps_link" maxlength="255" required value="{{ VALUES.link|e }}"
+                                            aria-describedby="ps_link_preview" autocomplete="off" spellcheck="false">
+                                        <span>{{ getSetting('page_extension')|e }}</span>
+                                    </div>
+                                    {# the whole link as saving would store it; page_settings.js keeps it current #}
+                                    {% set parts = PAGE_LINK|split('/') %}
+                                    <div class="cp-link-preview" id="ps_link_preview"
+                                         data-dir="{{ getSetting('pages_directory')|e }}"
+                                         data-ext="{{ getSetting('page_extension')|e }}"
+                                         data-spacer="{{ getSetting('page_spacer')|e }}">
+                                        <span class="cp-link-path">{{ getSetting('pages_directory')|e }}{{ parts|slice(0, -1)|join('/')|e }}/</span><b class="cp-link-file">{{ parts|last|e }}</b><span class="cp-link-ext">{{ getSetting('page_extension')|e }}</span>
+                                        <span class="cp-link-note" hidden></span>
+                                    </div>
+                                    <div class="cp-setting-error" hidden></div>
+                                </div>
+                            </div>
+
+                            <div class="cp-setting-row" data-field="parent">
+                                <label class="cp-setting-name" for="ps_parent">{{ L_('TEXT:PARENT') }}</label>
+                                <div class="cp-setting-value">
+                                    {{ ps.select('parent', VALUES.parent, SELECTS.parent) }}
+                                    <div class="cp-setting-error" hidden></div>
+                                </div>
+                            </div>
+
+                            {# ── SEO settings: what search engines and the browser tab show ── #}
+                            <div class="cp-subgroup">
+                            <div class="cp-subgroup-head">{{ L_('HEADING:SEO_SETTINGS') }}</div>
+
+                            {{ ps.seo(VALUES, 'ps', true) }}
+                            </div>{# /cp-subgroup #}
+
+                            <div class="cp-setting-row" data-field="target">
+                                <label class="cp-setting-name" for="ps_target">{{ L_('TEXT:TARGET') }}</label>
+                                <div class="cp-setting-value">
+                                    {{ ps.select('target', VALUES.target, SELECTS.target) }}
+                                    <div class="cp-setting-error" hidden></div>
+                                </div>
+                            </div>
+
+                            <div class="cp-setting-row" data-field="template">
+                                <label class="cp-setting-name" for="ps_template">{{ L_('TEXT:TEMPLATE') }}</label>
+                                <div class="cp-setting-value">
+                                    {{ ps.select('template', VALUES.template, SELECTS.template) }}
+                                    <div class="cp-setting-error" hidden></div>
+                                </div>
+                            </div>
+
+                            {% if getSetting('multiple_menus') %}
+                            <div class="cp-setting-row" data-field="menu">
+                                <label class="cp-setting-name" for="ps_menu">{{ L_('TEXT:MENU') }}</label>
+                                <div class="cp-setting-value">
+                                    {{ ps.select('menu', VALUES.menu, SELECTS.menu) }}
+                                    <div class="cp-setting-error" hidden></div>
+                                </div>
+                            </div>
+                            {% endif %}
+
+                            {% if getSetting('page_languages') %}
+                            <div class="cp-setting-row" data-field="language">
+                                <label class="cp-setting-name" for="ps_language">{{ L_('TEXT:LANGUAGE') }}</label>
+                                <div class="cp-setting-value">
+                                    {{ ps.select('language', VALUES.language, SELECTS.language) }}
+                                    <div class="cp-setting-error" hidden></div>
+                                </div>
+                            </div>
+                            {% endif %}
+
+                            {% if SELECTS.page_code is defined %}
+                            <div class="cp-setting-row" data-field="page_code">
+                                <label class="cp-setting-name" for="ps_page_code">{{ PAGE_CODE_LABEL|e }}</label>
+                                <div class="cp-setting-value">
+                                    {{ ps.select('page_code', VALUES.page_code, SELECTS.page_code) }}
+                                    <div class="cp-setting-hint">
+                                        <a href="{{ PAGE_CODE_RESET_URL|e }}" data-confirm="{{ L_('TEXT:ARE_YOU_SURE')|e }}"><i class="fa fa-trash"></i> {{ L_('TEXT:RESET') }}</a>
+                                    </div>
+                                    <div class="cp-setting-error" hidden></div>
+                                </div>
+                            </div>
+                            {% endif %}
+
+                            <div class="cp-setting-row" data-field="searching">
+                                <label class="cp-setting-name" for="ps_searching">{{ L_('TEXT:SEARCHING') }}</label>
+                                <div class="cp-setting-value">
+                                    {# on/off switch as the settings page's 'bool' fields: the
+                                       hidden "off" value comes first, the ticked box overrides it #}
+                                    <input type="hidden" name="searching" value="0">
+                                    <span>
+                                        <input type="checkbox" switch="bool" name="searching" id="ps_searching"
+                                               value="1"{% if VALUES.searching == '1' %} checked{% endif %}>
+                                        <label for="ps_searching" class="labeled"
+                                               data-on-label="{{ L_('TEXT:ENABLED')|e }}"
+                                               data-off-label="{{ L_('TEXT:DISABLED')|e }}"></label>
+                                    </span>
+                                    <div class="cp-setting-error" hidden></div>
+                                </div>
+                            </div>
+
+                        </div>{# /cp-card-main #}
+
+                        {# ═══════ ASIDE — who sees the page, who edits it ════════════ #}
+                        <div class="cp-card-aside">
+
+                            <div class="cp-setting-row" data-field="visibility">
+                                <label class="cp-setting-name" for="ps_visibility">{{ L_('TEXT:VISIBILITY') }}</label>
+                                <div class="cp-setting-value">
+                                    {{ ps.select('visibility', VALUES.visibility, SELECTS.visibility) }}
+                                    <div class="cp-setting-error" hidden></div>
+                                </div>
+                            </div>
+
+                            <div class="cp-setting-row" data-field="admin_groups">
+                                <div class="cp-setting-name">{{ L_('TEXT:ADMINISTRATORS') }}</div>
+                                <div class="cp-setting-value">
+                                    {{ ps.groups('admin_groups', GROUPS.admin) }}
+                                    <div class="cp-setting-error" hidden></div>
+                                </div>
+                            </div>
+
+                            {# only for "private" and "registered" — page_settings.js #}
+                            <div class="cp-setting-row" data-field="viewing_groups"
+                                 {%- if VALUES.visibility not in ['private', 'registered'] %} hidden{% endif %}>
+                                <div class="cp-setting-name">{{ L_('TEXT:ALLOWED_VIEWERS') }}</div>
+                                <div class="cp-setting-value">
+                                    {{ ps.groups('viewing_groups', GROUPS.viewing) }}
+                                    <div class="cp-setting-error" hidden></div>
+                                </div>
+                            </div>
+
+                        </div>{# /cp-card-aside #}
+
+                    </section>
+
+                    <div class="cp-buttons-row">
+                        <a href="{{ BACK_URL|e }}" class="button ico-back">{{ L_('TEXT:BACK') }}</a>
+                        <button type="submit" class="button ico-save pos-right">{{ L_('TEXT:SAVE') }}</button>
+                        <button type="submit" class="button ico-save-back pos-right" data-back>{{ L_('TEXT:SAVE') }} &amp; {{ L_('TEXT:BACK') }}</button>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</section>

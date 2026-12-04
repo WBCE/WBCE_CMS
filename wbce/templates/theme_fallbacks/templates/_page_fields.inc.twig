@@ -1,0 +1,92 @@
+{#
+    _page_fields.inc.twig — field macros of the page forms:
+    pages_settings.twig (prefix "ps") and pages_add.twig (prefix "pa").
+
+      select(name, current, sel, prefix)  a wbeSelect; sel = {choices, widget}
+                                          (choices: PageForm and its children)
+      counter(id, c)                      a character counter (CharCounter.js)
+      seo(values, prefix, titleRequired)  the rows of the "SEO settings" group:
+                                          page title, description, keywords —
+                                          counters and keywords as wbSeoTool
+                                          has them (seoField())
+      groups(name, list, prefix)          group checkboxes, the administrators
+                                          locked
+
+    The backend's Twig runs WITHOUT autoescape: every value gets |e.
+#}
+
+{% macro select(name, current, sel, prefix = 'ps') %}
+    <select name="{{ name }}" id="{{ prefix }}_{{ name }}" class="ws-select" data-ws="{{ sel.widget|json_encode|e }}"
+            data-search-label="{{ L_('TEXT:SEARCH')|e }} &hellip;">
+        {% for c in sel.choices %}
+            <option value="{{ c.value|e }}"
+                {%- if c.right is defined %} data-right="{{ c.right|e }}"{% endif %}
+                {%- if c.left is defined %} data-left="{{ c.left|e }}"{% endif %}
+                {%- if c.prefix is defined %} data-prefix="{{ c.prefix|e }}" data-level="{{ c.level }}"{% endif %}
+                {%- if c.class is defined %} data-class="{{ c.class|e }}"{% endif %}
+                {%- if c.link is defined %} data-link="{{ c.link|e }}"{% endif %}
+                {%- if c.lang is defined and getSetting('page_languages') %} data-lang="{{ c.lang|e }}" data-langflag="{{ c.langflag|e }}"{% endif %}
+                {%- if c.title is defined %} title="{{ c.title|e }}"{% endif %}
+                {%- if c.disabled ?? false %} disabled{% endif %}
+                {%- if c.value ~ '' == current ~ '' %} selected{% endif %}>{{ (c.prefix ?? '')|e }}{{ c.label|e }}</option>
+        {% endfor %}
+    </select>
+{% endmacro %}
+
+{% macro counter(id, c) %}
+    {# filled by include/CharCounter/CharCounter.js; limits from wbSeoTool's seo_cfg #}
+    <div class="cp-counter" id="{{ id }}_counter" data-for="{{ id }}"
+         data-min="{{ c.min }}" data-optimum="{{ c.optimum }}" data-remaining="{{ c.remaining ? 1 : 0 }}"></div>
+{% endmacro %}
+
+{% macro seo(values, prefix = 'ps', titleRequired = false) %}
+    {% import _self as pf %}
+    {% set title = seoField('title') %}
+    <div class="cp-setting-row" data-field="page_title">
+        <label class="cp-setting-name{% if titleRequired %} cp-required{% endif %}" for="{{ prefix }}_page_title">{{ L_('TEXT:PAGE_TITLE') }}</label>
+        <div class="cp-setting-value">
+            {% if title %}<div class="cp-counted">{% endif %}
+            <input type="text" name="page_title" id="{{ prefix }}_page_title" class="cp-mono" maxlength="255"
+                {%- if titleRequired %} required{% endif %} value="{{ values.page_title|e }}"
+                {%- if title %} aria-describedby="{{ prefix }}_page_title_counter"{% endif %}>
+            {% if title %}{{ pf.counter(prefix ~ '_page_title', title) }}</div>{% endif %}
+            <div class="cp-setting-error" hidden></div>
+        </div>
+    </div>
+
+    {% set description = seoField('description') %}
+    <div class="cp-setting-row" data-field="description">
+        <label class="cp-setting-name" for="{{ prefix }}_description">{{ L_('TEXT:DESCRIPTION') }}</label>
+        <div class="cp-setting-value">
+            {% if description %}<div class="cp-counted">{% endif %}
+            <textarea name="description" id="{{ prefix }}_description" rows="3" class="cp-mono"
+                {%- if description %} aria-describedby="{{ prefix }}_description_counter"{% endif %}>{{ values.description|e }}</textarea>
+            {% if description %}{{ pf.counter(prefix ~ '_description', description) }}</div>{% endif %}
+            <div class="cp-setting-error" hidden></div>
+        </div>
+    </div>
+
+    {# left out while wbSeoTool switches keywords off: not posted, not changed #}
+    {% set keywords = seoField('keywords') %}
+    {% if keywords is not null %}
+    <div class="cp-setting-row" data-field="keywords">
+        <label class="cp-setting-name" for="{{ prefix }}_keywords">{{ keywords ?: L_('TEXT:KEYWORDS') }}</label>
+        <div class="cp-setting-value">
+            <textarea name="keywords" id="{{ prefix }}_keywords" rows="2" class="cp-mono">{{ values.keywords|e }}</textarea>
+            <div class="cp-setting-error" hidden></div>
+        </div>
+    </div>
+    {% endif %}
+{% endmacro %}
+
+{% macro groups(name, list, prefix = 'ps') %}
+    <div class="cp-checklist">
+        {% for g in list %}
+            <label class="cb" for="{{ prefix }}_{{ name }}_{{ g.id }}">
+                <input type="checkbox" name="{{ name }}[]" id="{{ prefix }}_{{ name }}_{{ g.id }}" value="{{ g.id }}"
+                    {%- if g.checked %} checked{% endif %}{% if g.locked %} disabled{% endif %}>
+                {{ g.name|e }}
+            </label>
+        {% endfor %}
+    </div>
+{% endmacro %}

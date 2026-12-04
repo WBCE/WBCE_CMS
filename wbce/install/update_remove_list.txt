@@ -49,6 +49,7 @@
 [ADMIN]/users/save.php            // 1.7.0 refactor
 [ADMIN]/groups/add.php            // 1.7.0 refactor
 [ADMIN]/groups/groups.php         // 1.7.0 refactor
+[ADMIN]/pages/settings2.php       // 1.7.0: saved by settings_save.php (fetch)
 
 # Framework
 [FRAMEWORK]/I.php                        // replaced by framework/Assets/I.php (AssetQueue shim)
@@ -151,6 +152,7 @@
 [TEMPLATE]/argos_theme_reloaded/templates/media_browse.htt
 [TEMPLATE]/argos_theme_reloaded/templates/media_rename.htt
 [TEMPLATE]/argos_theme_reloaded/templates/setparameter.htt
+[TEMPLATE]/argos_theme_reloaded/templates/pages_settings.htt     // replaced by theme_fallbacks pages_settings.twig
 
 [TEMPLATE]/wbce_flat_theme/templates/admintools.htt             // replaced by Twig
 [TEMPLATE]/wbce_flat_theme/templates/login.htt
@@ -167,6 +169,7 @@
 [TEMPLATE]/wbce_flat_theme/templates/media_browse.htt
 [TEMPLATE]/wbce_flat_theme/templates/media_rename.htt
 [TEMPLATE]/wbce_flat_theme/templates/setparameter.htt
+[TEMPLATE]/wbce_flat_theme/templates/pages_settings.htt          // replaced by theme_fallbacks pages_settings.twig
 
 [TEMPLATE]/wbce_flat_theme/css/themeextended.css
 [TEMPLATE]/wbce_flat_theme/images/preloader_blue.gif

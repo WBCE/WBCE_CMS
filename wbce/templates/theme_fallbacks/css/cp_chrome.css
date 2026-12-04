@@ -669,6 +669,102 @@ label.cp-required::after,
 .cp-counter.is-good  { color: var(--cc-good); }
 .cp-counter.is-over  { color: var(--cc-over); font-weight: 700; }
 
+/* Input with a fixed ending inside its frame (page filename + ".php"):
+   one border around both, the ending on a muted background.
+     <div class="cp-input-suffix"><input type="text"><span>.php</span></div> */
+.cp-input-suffix {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    max-width: 300px;           /* as wide as the other fields */
+    box-sizing: border-box;
+    border: 1px solid var(--border);
+    border-radius: var(--r);
+    background: var(--surface);
+    transition: border-color .12s, box-shadow .12s;
+}
+.cp-input-suffix:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-s);
+}
+.cp-setting-value .cp-input-suffix > input[type="text"] {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    border: none;
+    border-radius: var(--r) 0 0 var(--r);
+    box-shadow: none;
+    background: transparent;
+}
+.cp-input-suffix > span {
+    display: flex;
+    align-items: center;
+    padding: 0 .6rem;
+    border-left: 1px solid var(--border);
+    border-radius: 0 var(--r) var(--r) 0;
+    background: var(--surface3);
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: .74rem;
+    white-space: nowrap;
+}
+.cp-setting-row.has-error .cp-input-suffix { border-color: var(--danger); }
+
+/* The whole link under a filename field (pages_settings.twig):
+   /pages/parent/<b>file</b>.php — the file part follows the input. */
+.cp-link-preview {
+    margin-top: .35rem;
+    font-family: var(--font-mono);
+    font-size: .6rem;
+    line-height: 1.4;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+.cp-link-preview .cp-link-file { color: var(--text); font-weight: 600; }
+.cp-link-preview .cp-link-note { margin-left: .5rem; font-family: var(--font-ui); }
+.cp-link-preview.is-taken .cp-link-file,
+.cp-link-preview.is-taken .cp-link-note { color: var(--danger); }
+/* a character the filename does not take: the field flashes */
+@keyframes cp-input-reject { 0%, 100% { border-color: var(--border); } 30% { border-color: var(--danger); } }
+.cp-input-suffix.is-rejected { animation: cp-input-reject .4s ease; }
+
+/* Main column fields as wide as the column (opt-in): beside an aside
+   the fields are otherwise capped at 300px (see .cp-card input).
+     <div class="cp-card-main cp-fields-full"> */
+.cp-card-main.cp-fields-full .cp-setting-value :is(input[type="text"], input[type="email"],
+    input[type="password"], input[type="number"], select, textarea),
+.cp-card-main.cp-fields-full .cp-setting-value > .ws-el,
+.cp-card-main.cp-fields-full .cp-input-suffix {
+    max-width: 100%;
+}
+.cp-card-main.cp-fields-full .cp-setting-value .cp-input-suffix > input[type="text"] {
+    max-width: none;
+}
+
+/* A column of checkboxes (page settings: groups) */
+.cp-checklist {
+    display: flex;
+    flex-direction: column;
+    gap: .5rem;
+    padding-top: .15rem;
+}
+
+/* A small named group of rows inside a card (page settings: SEO) */
+.cp-subgroup {
+    margin: .6rem 0;
+    padding: .2rem 0 .3rem;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+}
+.cp-subgroup-head {
+    padding: .5rem 1rem .1rem;
+    font-size: .7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    opacity: .7;
+}
+
 /* Code fields (CodeMirror_Config without toolbar) look like the other
    fields: same frame, same minimum height as a 3-row textarea */
 .cp-setting-value .CodeMirror {

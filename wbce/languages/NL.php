@@ -436,6 +436,7 @@ $HEADING['MY_EMAIL'] = 'Mijn e-mailadres';
 $HEADING['MY_PASSWORD'] = 'Mijn wachtwoord';
 $HEADING['MY_SETTINGS'] = 'Mijn gegevens';
 $HEADING['SEARCH_SETTINGS'] = 'Zoekinstellingen';
+$HEADING['SEO_SETTINGS'] = 'SEO-instellingen';
 $HEADING['SERVER_SETTINGS'] = 'Serverinstellingen';
 $HEADING['TEMPLATE_DETAILS'] = 'Templategegevens';
 $HEADING['UNINSTALL_LANGUAGE'] = 'Verwijderen taalbestand';
