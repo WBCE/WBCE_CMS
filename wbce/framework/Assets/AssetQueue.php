@@ -216,6 +216,9 @@ final class AssetQueue
 
     /** @var array<string,string> Asset files not found in this request (file => where), for the admin console */
     private array  $missing    = [];
+    /** ID of the system variables block (Wbce::registerModfiles('js')): always first in its position. */
+    public const SYSTEM_VARS_ID = 'js_sysvars';
+
     /** {TOKEN} → URL map, populated in __construct, extensible via addUrlToken() */
     private array  $urlTokens  = [];
     /** The default template's URL {TEMPLATE} got because TEMPLATE was not
@@ -3052,6 +3055,23 @@ final class AssetQueue
                     }
                 }
             }
+        }
+
+        // The system variables (WB_URL, LANGUAGE, PAGE_ID …) come first, at
+        // whatever time they are queued: jQuery helpers and module scripts
+        // read WB_URL when they load. A template that renders its sections
+        // before register_frontend_modfiles('js') queued them after its own
+        // head scripts, and those failed (forum, florian). Queued once.
+        if ($id === self::SYSTEM_VARS_ID) {
+            foreach ($this->queue as $pos => $entries) {
+                $this->queue[$pos] = array_values(array_filter(
+                    $entries,
+                    static fn (array $e): bool => ($e['id'] ?? '') !== self::SYSTEM_VARS_ID
+                ));
+            }
+            $this->queue[$position] ??= [];
+            array_unshift($this->queue[$position], compact('type', 'item', 'attrs', 'id'));
+            return;
         }
 
         $this->queue[$position][] = compact('type', 'item', 'attrs', 'id');

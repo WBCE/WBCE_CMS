@@ -1043,7 +1043,9 @@ class Wbce extends SecureForm
 
             case 'js':
                 $jsSysvars = $this->buildJsSystemVariables();
-                I::insertJsCode($jsSysvars, 'HEAD TOP+', 'js_sysvars');
+                // head_top, first of all: right after <head>, before anything
+                // that reads WB_URL & Co. (AssetQueue::SYSTEM_VARS_ID)
+                I::insertJsCode($jsSysvars, 'head_top', AssetQueue::SYSTEM_VARS_ID);
 
                 if (!empty($toInsert['js_head']) && is_array($toInsert['js_head'])) {
                     foreach ($toInsert['js_head'] as $jsFile) {
@@ -1081,44 +1083,50 @@ class Wbce extends SecureForm
         // JSON_HEX_TAG            — < und > werden escaped → kein </script>-Injection-Risiko
         $enc = JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG;
 
+        // name => value; the "=" are lined up below
         $vars = [];
 
         if (defined('URL_VAR_COMPATIBILITY_MODE') && URL_VAR_COMPATIBILITY_MODE === true) {
-            $vars[] = 'var URL = WB_URL = ' . json_encode(WB_URL, $enc);
+            $vars['URL = WB_URL'] = WB_URL;
         } else {
-            $vars[] = 'var WB_URL = ' . json_encode(WB_URL, $enc);
+            $vars['WB_URL'] = WB_URL;
         }
 
         if (defined('LANGUAGE')) {
-            $vars[] = 'var LANGUAGE     = ' . json_encode(strtolower(LANGUAGE), $enc);
+            $vars['LANGUAGE'] = strtolower(LANGUAGE);
         }
 
         if (defined('PAGE_ID')) {
-            $vars[] = 'var PAGE_ID      = ' . json_encode((int) PAGE_ID, $enc);
+            $vars['PAGE_ID'] = (int) PAGE_ID;
         } elseif (isset($_REQUEST['page_id']) && is_numeric($_REQUEST['page_id'])) {
-            $vars[] = 'var PAGE_ID      = ' . json_encode((int) $_REQUEST['page_id'], $enc);
+            $vars['PAGE_ID'] = (int) $_REQUEST['page_id'];
         }
 
         if (isset($_REQUEST['section_id']) && is_numeric($_REQUEST['section_id'])) {
-            $vars[] = 'var SECTION_ID   = ' . json_encode((int) $_REQUEST['section_id'], $enc);
+            $vars['SECTION_ID'] = (int) $_REQUEST['section_id'];
         }
 
         if (defined('TEMPLATE_DIR')) {
-            $vars[] = 'var TEMPLATE_DIR = ' . json_encode(TEMPLATE_DIR, $enc);
+            $vars['TEMPLATE_DIR'] = TEMPLATE_DIR;
         }
 
         if (defined('BACKEND_CONTEXT')) {
             if (defined('THEME_URL')) {
-                $vars[] = 'var THEME_URL    = ' . json_encode(THEME_URL, $enc);
+                $vars['THEME_URL'] = THEME_URL;
             }
             if (defined('ADMIN_URL')) {
-                $vars[] = 'var ADMIN_URL    = ' . json_encode(ADMIN_URL, $enc);
+                $vars['ADMIN_URL'] = ADMIN_URL;
             }
         }
 
-        $vars[] = 'var SESSION_TIMEOUT = ' . json_encode((int) $this->get_session_timeout(), $enc);
+        $vars['SESSION_TIMEOUT'] = (int) $this->get_session_timeout();
 
-        return implode(";\n", $vars) . ";\n";
+        $width = max(array_map('strlen', array_keys($vars)));
+        $lines = [];
+        foreach ($vars as $name => $value) {
+            $lines[] = 'var ' . str_pad($name, $width) . ' = ' . json_encode($value, $enc) . ';';
+        }
+        return implode("\n", $lines) . "\n";
     }
 
     /**
