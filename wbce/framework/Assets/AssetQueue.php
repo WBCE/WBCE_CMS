@@ -218,6 +218,9 @@ final class AssetQueue
     private array  $missing    = [];
     /** {TOKEN} → URL map, populated in __construct, extensible via addUrlToken() */
     private array  $urlTokens  = [];
+    /** The default template's URL {TEMPLATE} got because TEMPLATE was not
+     *  defined yet when the queue was created; null once settled. */
+    private ?string $templateFallback = null;
 
     /** Tracks already-loaded plugin paths. Value is the return value of plugin.php (or true for json-only plugins). */
     private array       $loadedPlugins = [];
@@ -2747,7 +2750,31 @@ final class AssetQueue
     /** Build {TOKEN} → URL map for use in strtr(). */
     private function urlTokenMap(): array
     {
+        $this->syncTemplateTokens();
         return $this->urlTokens;
+    }
+
+    /**
+     * {TEMPLATE} follows the page's template, also when the queue was created
+     * before the page was known. Something that queues an asset early (a
+     * module's initialize.php, an output filter …) creates the queue before
+     * Frontend defines TEMPLATE; {TEMPLATE} then pointed at the default
+     * template for the whole request, and a page with a template of its own
+     * (enorm, eiziben …) loaded the CSS/JS paths of the default one (forum,
+     * florian). Tokens changed with addUrlToken() are left alone.
+     */
+    private function syncTemplateTokens(): void
+    {
+        if ($this->templateFallback === null || !defined('TEMPLATE')) {
+            return;
+        }
+        $url = (defined('WB_URL') ? rtrim(WB_URL, '/') : '') . '/templates/' . TEMPLATE;
+        foreach (['{TEMPLATE}', '{DEFAULT_TEMPLATE}', '{THEME_URL}'] as $token) {
+            if (($this->urlTokens[$token] ?? null) === $this->templateFallback) {
+                $this->urlTokens[$token] = $url;
+            }
+        }
+        $this->templateFallback = null;
     }
 
     /**
@@ -2761,6 +2788,7 @@ final class AssetQueue
         $wbPath = defined('WB_PATH') ? rtrim(WB_PATH, '/') : '';
         $map    = [];
 
+        $this->syncTemplateTokens();
         foreach ($this->urlTokens as $token => $url) {
             if ($wbUrl !== '' && str_starts_with($url, $wbUrl)) {
                 $map[$token] = $wbPath . substr($url, strlen($wbUrl));
@@ -2878,6 +2906,9 @@ final class AssetQueue
             $tplUrl .= TEMPLATE;
         } elseif (class_exists('Settings', false) && method_exists('Settings', 'Get')) {
             $tplUrl .= (string)Settings::Get('default_template');
+            // provisional: a page with a template of its own defines TEMPLATE
+            // later (Frontend) — syncTemplateTokens() switches over then
+            $this->templateFallback = $tplUrl;
         }
 
         $tokens = [
