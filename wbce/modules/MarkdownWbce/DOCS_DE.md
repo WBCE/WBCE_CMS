@@ -142,6 +142,32 @@ Flaggen-SVGs müssen unter `WB_PATH/languages/` liegen:
 
 ---
 
+## Links zwischen Dokumenten
+
+Relative Links auf andere `.md`-Dateien funktionieren im Reader, auch mit
+`#Anker`:
+
+```markdown
+Siehe [So wird gezählt](counting.md) oder direkt zum Abschnitt
+[Bots](counting.md#bots).
+```
+
+- Der Pfad wird relativ zum Dokument aufgelöst, das den Link enthält.
+- Im **Tab-Modus** (mehrere Dateien) wechselt ein Link auf ein Dokument, das
+  einer der Tabs ist, zu diesem Tab und scrollt zum Anker — die Tab-Leiste bleibt.
+- Im **Einzeldatei-Modus**, oder wenn das Ziel kein Tab ist, öffnet der Reader
+  das Zieldokument (mit Anker) an Ort und Stelle.
+- Der Anker ist der Überschriftentext in Kleinbuchstaben, wobei jede Folge von
+  Zeichen außerhalb von `a–z` und `0–9` durch ein einzelnes `-` ersetzt wird
+  (`## Bots and false positives` → `#bots-and-false-positives`). Umlaute und
+  andere Nicht-ASCII-Buchstaben werden nicht umgeschrieben, sondern wirken als
+  Trenner (`Größe` → `gr-e`); bei solchen Überschriften den Anker im
+  Inhaltsverzeichnis nachsehen.
+- `#Anker`-Links im selben Dokument, `https://…`-Links und Links auf andere
+  Dateien als `.md` bleiben unverändert.
+
+---
+
 ## Baumdiagramme — `file-tree` und `page-tree`
 
 Zwei Fenced-Block-Sprachen werden als visueller Baum statt als Code gerendert,

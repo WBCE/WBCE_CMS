@@ -2,6 +2,17 @@
 
 All notable changes to the `MarkdownWbce` module.
 
+## 0.3.4 - 2026-12-05 Christian M. Stefan
+
+### Added
+- **Links between documents with `#anchor` and tab switching.** A relative link
+  such as `setup.md#bots` was rewritten by `reader.js` to `?doc=…` and lost its
+  anchor. The anchor is now kept. In tab mode, a link to a document that is
+  one of the tabs switches to that tab (`&tab=i#anchor`) instead of reloading
+  the reader as a single document; the tab links carry the document path in
+  a new `data-doc` attribute (`reader.php` passes `path`, `reader.htt` renders it).
+  External links, same-page `#anchor` links and non-`.md` links are untouched.
+
 ## 0.3.3 - 2026-10-22 Rik van Loenhout, Christian M. Stefan
 
 ### Security

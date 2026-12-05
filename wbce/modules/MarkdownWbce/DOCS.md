@@ -186,6 +186,31 @@ Flag SVGs must be located under `WB_PATH/languages/`:
 
 ---
 
+## Links Between Documents
+
+Relative links to other `.md` files work inside the reader, including
+`#anchor` targets:
+
+```markdown
+See [How counting works](counting.md) or, straight to a section,
+[Bots](counting.md#bots).
+```
+
+- The path is resolved relative to the document that contains the link.
+- In **tab mode** (several files), a link to a document that is one of the tabs
+  switches to that tab and scrolls to the anchor — the tab bar stays.
+- In **single-file mode**, or when the target is not one of the tabs, the reader
+  opens the target document (with the anchor) in place.
+- Anchors are the heading text in lower case, with every run of characters
+  outside `a–z` and `0–9` replaced by a single `-` (`## Bots and false positives`
+  → `#bots-and-false-positives`). Umlauts and other non-ASCII letters are not
+  transliterated but count as separators (`Größe` → `gr-e`), so check the anchor
+  in the table of contents when a heading contains them.
+- `#anchor` links within the same document, `https://…` links and links to
+  files other than `.md` are left alone.
+
+---
+
 ## Tree Diagrams — `file-tree` and `page-tree`
 
 Two fenced-block languages render as visual trees instead of code, via
