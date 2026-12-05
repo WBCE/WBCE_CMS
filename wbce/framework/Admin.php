@@ -240,10 +240,28 @@ class Admin extends Wbce
      * Starts the output buffer when $operateBuffer is true so that
      * print_footer() can apply output filters to the complete page output.
      *
+     * A database error pending when it is called survives it: the header
+     * queries the database itself, and every successful query clears the
+     * error — "print_header(); print_error($database->getError());" showed
+     * an empty red box (forum, florian).
+     *
      * @param string $body_tags     Extra attributes for the <body> tag
      * @param bool   $operateBuffer Start output buffering
      */
     public function print_header(string $body_tags = '', bool $operateBuffer = true): void
+    {
+        global $database;
+        $pendingError = ($database instanceof Database) ? $database->getError() : '';
+        try {
+            $this->renderHeader($body_tags, $operateBuffer);
+        } finally {
+            if ($pendingError !== '') {
+                $database->setError($pendingError);
+            }
+        }
+    }
+
+    private function renderHeader(string $body_tags, bool $operateBuffer): void
     {
         if ($operateBuffer) ob_start();
 
