@@ -103,7 +103,8 @@ if ($query_sections->numRows() > 0) {
             if (!empty($parts)) {
                 $params[] = $section_id;
                 $database->query(
-                    'UPDATE `{TP}sections` SET ' . implode(', ', $parts) . ' WHERE `section_id` = ? LIMIT 1',
+                    // no "LIMIT 1": MySQL-only, and the primary key hits one row anyway
+                    'UPDATE `{TP}sections` SET ' . implode(', ', $parts) . ' WHERE `section_id` = ?',
                     $params
                 );
             }

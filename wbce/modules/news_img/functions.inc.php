@@ -1033,17 +1033,14 @@ function mod_nwi_post_delete($posts)
             // delete images (per post: appending to the base itself made the
             // 2nd post of a batch delete the folder of post "<1st><2nd>")
             rm_full_dir($mod_nwi_file_base.$post_id);
-            $database->query(sprintf(
-                "DELETE FROM `%smod_news_img_img` WHERE `post_id` = ".$post_id,
-                TABLE_PREFIX
-            ));
+            $database->query('DELETE FROM `{TP}mod_news_img_img` WHERE `post_id` = ?', [$post_id]);
+            if ($database->hasError()) {
+                $errors++;
+            }
 
-            // Delete post
-            $database->query(sprintf(
-                "DELETE FROM `%smod_news_img_posts` WHERE `post_id` = '$post_id' LIMIT 1",
-                TABLE_PREFIX
-            ));
-            if($database->is_error()) {
+            // Delete post (no "LIMIT 1": MySQL-only, the primary key hits one row)
+            $database->query('DELETE FROM `{TP}mod_news_img_posts` WHERE `post_id` = ?', [$post_id]);
+            if ($database->hasError()) {
                 $errors++;
             }
 
