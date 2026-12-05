@@ -3,7 +3,7 @@
  *
  * Turns <time datetime="…Z" data-relative data-max-days="7">01.08.2026, 18:00</time>
  * (written by DateTimeFormat::relative()) into "vor 5 Minuten", "gestern",
- * "in 3 Tagen" and keeps it current. The server text is the absolute date; it
+ * "in 3 Tagen", "vor 2 Wochen", "vor 3 Monaten" and keeps it current. The server text is the absolute date; it
  * stays without JavaScript, without Intl.RelativeTimeFormat, beyond
  * data-max-days, and as the element's title.
  *
@@ -48,7 +48,9 @@
         // 26 hours ago (23:00 two days back) is "vorgestern", not "gestern".
         const days = Math.round((midnight(then) - midnight(now)) / DAY);
         if (Math.abs(days) > maxDays) return null;
-        if (Math.abs(days) < 30) return rtf.format(days, 'day');
+        if (Math.abs(days) < 7) return rtf.format(days, 'day');
+        // 7–29 days in whole weeks: "vor 1 Woche" … "vor 4 Wochen"
+        if (Math.abs(days) < 30) return rtf.format(Math.trunc(days / 7), 'week');
         const months = (then.getFullYear() - now.getFullYear()) * 12 + then.getMonth() - now.getMonth();
         return Math.abs(months) < 12
             ? rtf.format(months, 'month')

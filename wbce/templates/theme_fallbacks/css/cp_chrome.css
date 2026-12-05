@@ -453,6 +453,17 @@ nav.cp-subtabs .pull-right { margin-left: auto; }
     padding: .8rem 1rem;
     font-size: .82rem;
 }
+/* Aside first: the narrow column on the left, the main part on the right
+   (markup order aside → main), e.g. the choices beside a list.
+   Usage: <div class="cp-card-body has-aside aside-start"> */
+.cp-toggle-section > section.has-aside.aside-start,
+.cp-card-body.has-aside.aside-start {
+    grid-template-columns: 38.2% 61.8%;
+}
+.has-aside.aside-start > .cp-card-aside {
+    border-left: none;
+    border-right: 1px solid var(--border);
+}
 .aside-section { margin-bottom: 1rem; }
 .aside-section:last-child { margin-bottom: 0; }
 .aside-label {
@@ -1859,12 +1870,20 @@ code, tt, var, kbd {
     /* the same selectors as the two-column rule: a container query adds
        no specificity, a shorter selector would lose */
     .cp-toggle-section > section.has-aside,
-    .cp-card-body.has-aside {
+    .cp-card-body.has-aside,
+    .cp-toggle-section > section.has-aside.aside-start,
+    .cp-card-body.has-aside.aside-start {
         grid-template-columns: 1fr;
     }
     .cp-card-aside {
         border-left: none;
         border-top: 1px solid var(--border);
+    }
+    /* aside first: it stands on top, the line goes below it */
+    .has-aside.aside-start > .cp-card-aside {
+        border-right: none;
+        border-top: none;
+        border-bottom: 1px solid var(--border);
     }
     /* one column: the main fields as wide as the aside's below them
        (they are capped at 300px beside an aside) */

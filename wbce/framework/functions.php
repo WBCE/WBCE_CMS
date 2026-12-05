@@ -837,21 +837,34 @@ function varExposureFromResponse(int $iStatus, string $sBody): ?bool
  * "exposed" is re-checked on every call, so the warning disappears as soon as
  * the server is fixed.
  *
- * @param  bool $bForce  ignore the cached answer
- * @return bool|null     true = exposed, false = protected, null = unknown
- *                       (e.g. the server cannot reach itself — no warning then)
+ * Any other directory closed with protectVarDirectory() can be checked the
+ * same way, e.g. varDirectoryExposure(false, 'backups') — own cached answer
+ * (setting var_exposure_check_<dir>).
+ *
+ * @param  bool   $bForce  ignore the cached answer
+ * @param  string $sDir    directory below WB_PATH, default 'var'
+ * @return bool|null       true = exposed, false = protected, null = unknown
+ *                         (e.g. the server cannot reach itself — no warning
+ *                         then; also for an invalid $sDir)
  */
-function varDirectoryExposure(bool $bForce = false): ?bool
+function varDirectoryExposure(bool $bForce = false, string $sDir = 'var'): ?bool
 {
-    $sCached = (string) Settings::get('var_exposure_check', '');
+    $sDir = trim(str_replace('\\', '/', $sDir), '/');
+    if ($sDir === '' || !preg_match('#^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$#', $sDir) || !is_dir(WB_PATH . '/' . $sDir)) {
+        return null;
+    }
+    $sSetting = $sDir === 'var' ? 'var_exposure_check' : 'var_exposure_check_' . str_replace('/', '_', $sDir);
+
+    $sCached = (string) Settings::get($sSetting, '');
     if (!$bForce && preg_match('/^(\d+)\|([0u])$/', $sCached, $m) && time() - (int) $m[1] < 86400) {
         return $m[2] === 'u' ? null : false;
     }
-    if (!is_file(WB_PATH . '/var/access_check.txt')) {
-        @file_put_contents(WB_PATH . '/var/access_check.txt', varAccessCheckContent());
+    $sProbe = WB_PATH . '/' . $sDir . '/access_check.txt';
+    if (!is_file($sProbe)) {
+        @file_put_contents($sProbe, varAccessCheckContent());
     }
 
-    $sUrl    = rtrim(WB_URL, '/') . '/var/access_check.txt';
+    $sUrl    = rtrim(WB_URL, '/') . '/' . $sDir . '/access_check.txt';
     $iStatus = 0;
     $sBody   = '';
     if (function_exists('curl_init')) {
@@ -888,7 +901,7 @@ function varDirectoryExposure(bool $bForce = false): ?bool
     }
 
     $bResult = varExposureFromResponse($iStatus, $sBody);
-    Settings::set('var_exposure_check', time() . '|' . ($bResult === null ? 'u' : ($bResult ? '1' : '0')));
+    Settings::set($sSetting, time() . '|' . ($bResult === null ? 'u' : ($bResult ? '1' : '0')));
     return $bResult;
 }
 
