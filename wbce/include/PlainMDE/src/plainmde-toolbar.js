@@ -22,6 +22,7 @@ PlainMDE.buttons = {
     'link':             { icon: 'link',                  title: 'Link' },
     'image':            { icon: 'photo',                 title: 'Bild' },
     'table':            { icon: 'table',                 title: 'Tabelle' },
+    'table-align':      { icon: 'table-align',           title: 'Tabelle ausrichten' },
     'horizontal-rule':  { icon: 'separator-horizontal',  title: 'Trennlinie' },
     'preview':          { icon: 'eye',                   title: 'Vorschau' },
     'side-by-side':     { icon: 'columns',               title: 'Nebeneinander' },
@@ -34,7 +35,7 @@ PlainMDE.buttons = {
 PlainMDE.defaultToolbar = [
     'bold', 'italic', 'strikethrough', 'heading', '|',
     'quote', 'unordered-list', 'ordered-list', 'check-list', 'code', '|',
-    'link', 'image', 'table', 'horizontal-rule', '|',
+    'link', 'image', 'table', 'table-align', 'horizontal-rule', '|',
     'undo', 'redo', '|',
     'guide',
     'spacer',

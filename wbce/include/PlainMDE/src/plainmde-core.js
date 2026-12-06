@@ -234,6 +234,85 @@ var PlainMDE = (function () {
             cm.focus();
         },
 
+        // Re-aligns the Markdown table the cursor is in: pads every cell so the
+        // pipes line up, honours :--- / :---: / ---: alignment markers.
+        'table-align': function (cm) {
+            var cur = cm.getCursor();
+            var isRow = function (n) { return n >= 0 && n < cm.lineCount() && cm.getLine(n).indexOf('|') !== -1; };
+            if (!isRow(cur.line)) { cm.focus(); return; }
+            var start = cur.line, end = cur.line;
+            while (isRow(start - 1)) start--;
+            while (isRow(end + 1)) end++;
+
+            function splitRow(line) {
+                var s = line.trim();
+                if (s.charAt(0) === '|') s = s.slice(1);
+                if (/[^\\]\|$/.test(s) || s === '|') s = s.slice(0, -1);
+                var cells = [], buf = '';
+                for (var i = 0; i < s.length; i++) {
+                    var c = s.charAt(i);
+                    if (c === '\\' && s.charAt(i + 1) === '|') { buf += '\\|'; i++; }
+                    else if (c === '|') { cells.push(buf.trim()); buf = ''; }
+                    else buf += c;
+                }
+                cells.push(buf.trim());
+                return cells;
+            }
+
+            var rows = [], sepIdx = -1, i, j;
+            for (i = start; i <= end; i++) rows.push(splitRow(cm.getLine(i)));
+            if (rows.length > 1 && rows[1].every(function (c) { return /^:?-+:?$/.test(c); })) sepIdx = 1;
+
+            var cols = 0;
+            rows.forEach(function (r) { cols = Math.max(cols, r.length); });
+            var widths = [], aligns = [];
+            for (j = 0; j < cols; j++) {
+                var w = 3, a = 'l';
+                for (i = 0; i < rows.length; i++) {
+                    var cell = rows[i][j] || '';
+                    if (i === sepIdx) {
+                        var left = cell.charAt(0) === ':', right = cell.slice(-1) === ':';
+                        a = left && right ? 'c' : right ? 'r' : left ? 'l' : 'n';
+                    } else {
+                        w = Math.max(w, cell.length);
+                    }
+                }
+                widths.push(w); aligns.push(a);
+            }
+
+            function pad(text, w, a) {
+                var gap = w - text.length;
+                if (a === 'r') return new Array(gap + 1).join(' ') + text;
+                if (a === 'c') {
+                    var l = Math.floor(gap / 2);
+                    return new Array(l + 1).join(' ') + text + new Array(gap - l + 1).join(' ');
+                }
+                return text + new Array(gap + 1).join(' ');
+            }
+
+            var indent = (cm.getLine(start).match(/^\s*/) || [''])[0];
+            var out = rows.map(function (r, ri) {
+                var parts = [];
+                for (var k = 0; k < cols; k++) {
+                    if (ri === sepIdx) {
+                        var a2 = aligns[k], d = widths[k];
+                        parts.push(a2 === 'c' ? ':' + new Array(d - 1).join('-') + ':'
+                                 : a2 === 'r' ? new Array(d).join('-') + ':'
+                                 : a2 === 'l' ? ':' + new Array(d).join('-')
+                                 : new Array(d + 1).join('-'));
+                    } else {
+                        parts.push(pad(r[k] || '', widths[k], aligns[k]));
+                    }
+                }
+                return indent + '| ' + parts.join(' | ') + ' |';
+            });
+
+            cm.replaceRange(out.join('\n'),
+                { line: start, ch: 0 }, { line: end, ch: cm.getLine(end).length });
+            cm.setCursor({ line: Math.min(cur.line, end), ch: Math.min(cur.ch, cm.getLine(Math.min(cur.line, end)).length) });
+            cm.focus();
+        },
+
         'horizontal-rule': function (cm) {
             var cur = cm.getCursor();
             var prefix = (cur.ch === 0 && activeLine(cm) === '') ? '' : '\n';
