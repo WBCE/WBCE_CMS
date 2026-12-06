@@ -9,12 +9,6 @@
 
 <div class="el-settings-head">
     <p class="el-intro">{{ L_('TXT:SETTINGS_INTRO') }}</p>
-    {% if README_URL %}
-    <a class="button el-doc" href="{{ README_URL|e }}"
-       onclick="{{ README_ONCLICK|e }}" target="_blank" rel="noopener">
-        <i class="fa fa-book"></i> {{ L_('TXT:DOCS_LINK') }}
-    </a>
-    {% endif %}
 </div>
 
 <form method="post" action="{{ BASE }}&tab=settings" class="cp-settings">

@@ -89,12 +89,24 @@ if (isset($_GET['cv_archive']) && is_file(CodeVetLog::file())) {
     $warnings[] = ['type' => 'info', 'text' => $TXT['CV_ARCHIVED']];
 }
 
+// README link — MarkdownWbce popup when that (core) module is present. The
+// last item of the tab bar on every tab (a .button-tab, see cp_chrome.css).
+// Own href + onclick slots (see MdReaderLink).
+$readmeUrl = $readmeOnclick = '';
+if (class_exists('MdReaderLink') && is_readable(__DIR__ . '/README.md')) {
+    $md = MdReaderLink::file('/modules/errorlogger/README.md')->title($module_name);
+    $readmeUrl     = $md->url();
+    $readmeOnclick = $md->popupOnclick();
+}
+
 // ── Build the view model ───────────────────────────────────────────────────
 $toTwig = [
-    'MODULE_NAME' => $module_name,
-    'BASE'        => $base,
-    'TAB'         => $tab,
-    'WARNINGS'    => $warnings,
+    'MODULE_NAME'    => $module_name,
+    'BASE'           => $base,
+    'TAB'            => $tab,
+    'WARNINGS'       => $warnings,
+    'README_URL'     => $readmeUrl,
+    'README_ONCLICK' => $readmeOnclick,
 ];
 
 if ($tab === 'settings') {
@@ -102,19 +114,8 @@ if ($tab === 'settings') {
     $erLevel = defined('ER_LEVEL') ? (string) ER_LEVEL : 'E0';
     loadPlugin('include/wbeSelect'); // ER_LEVEL <select> is a wbeSelect widget
 
-    // README link — MarkdownWbce popup when that (core) module is present.
-    // Own href + onclick slots (see MdReaderLink).
-    $readmeUrl = $readmeOnclick = '';
-    if (class_exists('MdReaderLink') && is_readable(__DIR__ . '/README.md')) {
-        $md = MdReaderLink::file('/modules/errorlogger/README.md')->title($module_name);
-        $readmeUrl     = $md->url();
-        $readmeOnclick = $md->popupOnclick();
-    }
-
     $toTwig += [
         'FTAN'              => $admin->getFTAN(),
-        'README_URL'        => $readmeUrl,
-        'README_ONCLICK'    => $readmeOnclick,
         'WBCE_DEBUG_LOCKED' => $wbceDebugLocked,
         'WB_DEBUG_MSG'      => $wbceDebugLocked ? $MSG['WB_DEBUG_DEPRECATED'] : '',
         'ER_LEVEL'          => $erLevel,

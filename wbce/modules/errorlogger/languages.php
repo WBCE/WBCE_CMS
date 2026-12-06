@@ -55,7 +55,7 @@ return [
 
             'FILE_BASED_NOTE' => 'Written to var/config_constants.ini.php — update-safe.',
             'BADGE_PREVIEW'   => 'Shows in the log table as',
-            'DOCS_LINK'       => 'Module documentation',
+            'DOCS_LINK'       => 'Documentation',
 
             // ── CodeVet tab ────────────────────────────────────────────────
             'TAB_CODEVET'           => 'CodeVet',
@@ -130,7 +130,7 @@ return [
 
             'FILE_BASED_NOTE' => 'Wird in <code>var/config_constants.ini.php</code> geschrieben — updatesicher.',
             'BADGE_PREVIEW'   => 'Erscheint in der Log-Tabelle als',
-            'DOCS_LINK'       => 'Modul-Dokumentation',
+            'DOCS_LINK'       => 'Dokumentation',
 
             // ── CodeVet-Tab ───────────────────────────────────────────────
             'TAB_CODEVET'           => 'CodeVet',

@@ -54,6 +54,14 @@
                     <i class="fa fa-sliders"></i> {{ L_('TXT:TAB_SETTINGS') }}
                 </a>
             </li>
+            {% if README_URL %}
+            <li role="presentation">
+                <a class="tab button-tab" href="{{ README_URL|e }}" onclick="{{ README_ONCLICK|e }}"
+                   target="_blank" rel="noopener">
+                    <i class="fa fa-book" aria-hidden="true"></i> {{ L_('TXT:DOCS_LINK') }}
+                </a>
+            </li>
+            {% endif %}
         </ul>
     </nav>
 
