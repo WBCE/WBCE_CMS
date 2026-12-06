@@ -94,20 +94,11 @@ if(file_exists($sOpfFile = WB_PATH.'/modules/outputfilter_dashboard/functions.ph
  }
  
  // remove files and directories that are not needed any longer
-$obsoleteFilesAndDirs = [
+$obsoletePaths = [
     '/js',           // obsolete jquery plugin (tablesorter) and mdcr.js (moved to OpF long ago)
     '/img',          // obsolete, since we use font-awesome for a long time now
     '/backend.css',  
     '/backend.js',  
     '/backend_body.js',  
 ];
-foreach ($obsoleteFilesAndDirs as $rec) {
-    $path   = __DIR__ . $rec;
-    $signal = removePath($path);
-    // Read the signal through L_(), not the raw $SIGNAL array: upgrade.php is
-    // require'd from inside upgrade_module(), so it runs in function scope,
-    // where that global is not visible -- sprintf() was being handed null and
-    // printed nothing at all. L_() reads the Lang registry and works in any
-    // scope, and falls back to a readable string if a signal is ever untranslated.
-    echo L_("SIGNAL['$signal']", $rec) . '<br>';
-}
+removeObsoletePaths($obsoletePaths);

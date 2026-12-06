@@ -69,10 +69,11 @@ $database->query("DROP TABLE IF EXISTS `{TP}mod_outputfilter_dashboard_settings`
 
 // ── Remove what earlier versions installed and this one no longer ships ─────
 //
-// One list, one call each, using the core's removePath() instead of this
-// module's opf_io_unlink()/opf_io_rmdir() and the older rm_full_dir(): it
-// handles a single file and a whole tree alike, and it returns a signal saying
-// what actually happened rather than a bare bool nobody looked at.
+// One list, one call: the core's removeObsoletePaths() instead of this
+// module's opf_io_unlink()/opf_io_rmdir() and the older rm_full_dir(). It
+// handles a single file and a whole tree alike, prints what actually happened
+// (translated SIGNAL lines; a path that is not there stays silent) rather than
+// a bare bool nobody looked at.
 //
 // This has to run BEFORE the plugin_install.php loop further down, which
 // executes every plugin_install.php it finds under plugins/. As long as an
@@ -115,24 +116,7 @@ $obsoletePaths = [
     '/FTAN_SUPPORTED',              // marker file; FTAN has been core for years
 ];
 
-// removePath()'s signals are translated under the SIGNAL namespace. They are
-// read through L_() rather than the raw $SIGNAL array on purpose: upgrade.php is
-// require'd from inside upgrade_module() and therefore runs in function scope,
-// where a global array is only visible if it was imported -- and that function
-// imports $database, $admin and $MESSAGE, not $SIGNAL. L_() reads the Lang
-// registry, which is static and does not care about scope at all.
-foreach ($obsoletePaths as $sRelPath) {
-    $sSignal = removePath(__DIR__ . $sRelPath);
-
-    // "Not found" is the normal outcome -- on a fresh install and on every
-    // upgrade after the first. Only real removals and real problems are worth
-    // a line of output.
-    if ($sSignal === 'RM_PATH_NOT_FOUND') {
-        continue;
-    }
-
-    echo L_("SIGNAL['$sSignal']", $mod_dir . $sRelPath) . '<br />';
-}
+removeObsoletePaths($obsoletePaths);
 
 // ── WBCE 1.7.0: rename "Cache Control" -> "Assets Cache Busting" ────────────
 // Rename the existing row in place, BEFORE plugin_install.php re-registers
@@ -270,15 +254,8 @@ $removeOpfMods = [
     'mod_opf_auto_placeholder', 'mod_opf_csstohead', 'mod_opf_insert',
     'mod_opf_move_stuff', 'mod_opf_remove_system_ph', 'mod_opf_replace_stuff', 'mod_opf_wblink',
 ];
-foreach ($removeOpfMods as $mod) {
-    $database->deleteRow('{TP}addons', 'directory', $mod);
-
-    $sSignal = removePath(WB_PATH . '/modules/' . $mod);
-    if ($sSignal === 'RM_PATH_NOT_FOUND') {
-        continue;   // never installed on this site -- nothing to report
-    }
-    echo L_("SIGNAL['$sSignal']", 'modules/' . $mod) . '<br />';
-}
+$database->deleteRow('{TP}addons', 'directory', $removeOpfMods);
+removeObsoletePaths($removeOpfMods, WB_PATH . '/modules');   // not installed on this site: silent
 
 // ── WBCE 1.7.0: migrate opf_wblink setting key → opf_pagelink ───────────────
 // The filter was renamed from opff_mod_opf_wblink to opff_mod_opf_pagelink and

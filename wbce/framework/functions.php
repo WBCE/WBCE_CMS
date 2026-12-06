@@ -1707,6 +1707,63 @@ function removePath(string $path, bool $empty = false): string
 }
 
 /**
+ * Removes the files and folders an earlier version of a module (or template)
+ * shipped and the current one does not — for upgrade.php.
+ * <code>
+ * removeObsoletePaths([
+ *     '/css',            // -> assets/backend.css
+ *     '/skel',           // renamed to twig/
+ *     '/initialize.php', // changed to initialize_be.php 
+ * ]);
+ * </code>
+ * Every entry is a path relative to the directory of the calling file (the
+ * module directory, when called from its upgrade.php). It prints one line per
+ * removal or problem, translated from the SIGNAL namespace, as
+ * "<module>/<path>"; a path that is not there (the normal case on a fresh
+ * install and on every upgrade after the first) is silent.
+ *
+ * Safe by construction: an entry with "..", an empty entry or "/" (the directory
+ * itself) is skipped and never reaches removePath(); a symbolic link is removed
+ * as a link, its target stays.
+ *
+ * @param string[]    $paths    Paths relative to $baseDir ('/css' or 'css')
+ * @param string|null $baseDir  Default: the directory of the file that calls this
+ * @param bool        $echo     false = print nothing, only return the signals
+ *
+ * @return array<string,string>  path => RM_* signal ('INVALID_PATH' for a skipped entry)
+ */
+function removeObsoletePaths(array $paths, ?string $baseDir = null, bool $echo = true): array
+{
+    if ($baseDir === null) {
+        $caller  = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1)[0]['file'] ?? '';
+        $baseDir = dirname($caller);
+    }
+
+    $result = [];
+    foreach ($paths as $rel) {
+        $rel  = (string)$rel;
+        $full = wbceSafeRelativePath($baseDir, $rel, false);
+        if ($full === null) {
+            $result[$rel] = 'INVALID_PATH';
+            continue;
+        }
+
+        if (is_link($full)) {
+            $signal = (@unlink($full) || @rmdir($full)) ? 'RM_FILE_OK' : 'RM_PATH_COULD_NOT_REMOVE';
+        } else {
+            $signal = removePath($full);
+        }
+        $result[$rel] = $signal;
+
+        if ($echo && $signal !== 'RM_PATH_NOT_FOUND') {
+            $label = basename(realpath($baseDir) ?: $baseDir) . '/' . ltrim(str_replace('\\', '/', $rel), '/');
+            echo L_("SIGNAL['$signal']", $label) . '<br />';
+        }
+    }
+    return $result;
+}
+
+/**
  * Converts a filesystem path to the corresponding URL.
  *
  * Example usage:

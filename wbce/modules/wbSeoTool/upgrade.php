@@ -68,19 +68,10 @@ if (is_array($aCfg)) {
 
 // remove files and directories that are not needed any longer
 // (1.2.0 — CSS/JS/icons consolidated into /assets, /skel renamed to /twig)
-$obsoleteFilesAndDirs = [
+$obsoletePaths = [
     '/css',           // pageTree.css moved to /assets
     '/skel',          // directory renamed to /twig
     '/icons',         // action/visibility icons replaced by inline Tabler SVGs in /assets
     '/CHANGLOG.txt',  // superseded by the version history in info.php
 ];
-foreach ($obsoleteFilesAndDirs as $rec) {
-    $path   = __DIR__ . $rec;
-    $signal = removePath($path);
-    // Read the signal through L_(), not the raw $SIGNAL array: upgrade.php is
-    // require'd from inside upgrade_module(), so it runs in function scope,
-    // where that global is not visible -- sprintf() was being handed null and
-    // printed nothing at all. L_() reads the Lang registry and works in any
-    // scope, and falls back to a readable string if a signal is ever untranslated.
-    echo L_("SIGNAL['$signal']", $rec) . '<br>';
-}
+removeObsoletePaths($obsoletePaths);

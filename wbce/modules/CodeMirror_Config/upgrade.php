@@ -12,11 +12,7 @@
 defined('WB_PATH') or die("This file can't be accessed directly!");
 
 // remove files and directories that are not needed any longer
-$obsoleteFilesAndDirs = [
+$obsoletePaths = [
     '/initialize.php', // changed to initialize_be.php 
 ];
-foreach($obsoleteFilesAndDirs as $rec){
-    $path = __DIR__.$rec;
-    $signal = removePath($path, 0, 0);
-    echo(sprintf($MESSAGE[$signal], $rec)).'<br>';
-}
+removeObsoletePaths($obsoletePaths);

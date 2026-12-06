@@ -23,14 +23,10 @@ Settings::delete("fingerprint_with_ip_octets");
 Settings::delete("wb_secform_secrettime");
 
 // 1.4.0: the form moved to twig/tool.twig and the cp_chrome layout
-$obsoleteFilesAndDirs = [
+$obsoletePaths = [
     '/templates',    // sfs.tpl.php (old table layout)
     '/backend.css',  // tooltip styles of the old layout
 ];
-foreach ($obsoleteFilesAndDirs as $rec) {
-    $signal = removePath(__DIR__ . $rec);
-    // L_(), not $SIGNAL: upgrade.php runs in function scope (see droplets/upgrade.php)
-    echo L_("SIGNAL['$signal']", $rec) . '<br>';
-}
+removeObsoletePaths($obsoletePaths);
 
 $setError = Settings::set("wb_session_timeout", WB_SECFORM_TIMEOUT);
