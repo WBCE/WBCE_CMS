@@ -19,18 +19,9 @@ if (defined('WB_PATH') == false) {
 make_dir(WB_PATH.'/var/logs', OCTAL_DIR_MODE, true);
 
 // remove files that are not needed any longer
-$obsoleteFilesAndDirs = [
+$obsoletePaths = [
     '/include.php',  // WebsiteBaker support was dropped. Using pre-/init.
     '/backend.css', 
     '/backend.js',  // both moved to /assets
 ];
-foreach ($obsoleteFilesAndDirs as $rec) {
-    $path   = __DIR__ . $rec;
-    $signal = removePath($path);
-    // Read the signal through L_(), not the raw $SIGNAL array: upgrade.php is
-    // require'd from inside upgrade_module(), so it runs in function scope,
-    // where that global is not visible -- sprintf() was being handed null and
-    // printed nothing at all. L_() reads the Lang registry and works in any
-    // scope, and falls back to a readable string if a signal is ever untranslated.
-    echo L_("SIGNAL['$signal']", $rec) . '<br>';
-}
+removeObsoletePaths($obsoletePaths);

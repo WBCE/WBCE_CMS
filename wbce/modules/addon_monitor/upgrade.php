@@ -12,15 +12,11 @@
 defined('WB_PATH') or die("This file can't be accessed directly!");
 
 // remove files and directories that are not needed any longer
-$obsoleteFilesAndDirs = [
+$obsoletePaths = [
     '/css',           // css moved to backend.css
     '/skel',          // directory renamed to `twig`
     '/icons',         // no icons anymore
     '/plugins',       // no need for bloated jQuery anymore
     '/tool_icon.png', // of no use in WBCE
 ];
-foreach($obsoleteFilesAndDirs as $rec){
-    $path = __DIR__.$rec;
-    $signal = removePath($path, 0, 0);
-    echo(sprintf($MESSAGE[$signal], $rec)).'<br>';
-}
+removeObsoletePaths($obsoletePaths);

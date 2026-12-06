@@ -49,7 +49,7 @@
             {if HAS_TABS}
             <nav class="mdr-tabs" aria-label="Documents">
                 {foreach TABS as TAB}
-                <a href="[TAB.URL]" class="mdr-tab{if TAB.ACTIVE} mdr-tab--active{/if}">[TAB.LABEL]</a>
+                <a href="[TAB.URL]" data-doc="[TAB.PATH]" class="mdr-tab{if TAB.ACTIVE} mdr-tab--active{/if}">[TAB.LABEL]</a>
                 {/foreach}
             </nav>
             {/if}

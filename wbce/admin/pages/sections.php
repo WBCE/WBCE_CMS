@@ -83,7 +83,8 @@ switch ($action) {
             if (file_exists($sDeleteFile)) {
                 require $sDeleteFile;
             }
-            $database->query('DELETE FROM `{TP}sections` WHERE `section_id` = ? LIMIT 1', [$section_id]);
+            // no "LIMIT 1": MySQL-only, and the primary key hits one row anyway
+            $database->query('DELETE FROM `{TP}sections` WHERE `section_id` = ?', [$section_id]);
             if ($database->hasError()) {
                 if ($admin_header) {
                     $admin->print_header();

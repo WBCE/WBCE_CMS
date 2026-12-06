@@ -217,6 +217,7 @@ if (count($docs) > 1) {
         $params['tab']       = $i;
         $tabs[] = [
             'label'  => $doc['label'],
+            'path'   => $doc['relPath'],
             'url'    => WB_URL . '/modules/MarkdownWbce/reader.php?' . http_build_query($params, '', '&'),
             'active' => ($i === $activeIdx),
         ];

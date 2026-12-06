@@ -16,7 +16,7 @@
 $module_directory   = 'news_img';
 $module_name        = 'News with Images';
 $module_function    = 'page';
-$module_version     = '5.0.40';
+$module_version     = '5.0.41';
 $module_platform    = '1.7.0';
 $module_author      = 'Ryan Djurovich, Rob Smith, Silvia Reins, Martin Hecht, Florian Meerwinck, Bianka Martinovic, Slugger';
 $module_license     = 'GNU General Public License';
@@ -24,6 +24,11 @@ $module_description = 'This page module is designed for making a news page with 
 
 /**
  * CHANGE LOG
+ *
+ * v5.0.41 - 2026/12/05
+ *         - florian (report), Christian M. Stefan
+ *         * deleting posts works on SQLite: no "LIMIT 1" on DELETE (MySQL
+ *           only), "?" placeholders, a failed image delete counts as error
  *
  * v5.0.40 - 2026/11/27
  *         - Christian M. Stefan

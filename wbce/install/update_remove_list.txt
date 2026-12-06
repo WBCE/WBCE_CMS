@@ -49,6 +49,8 @@
 [ADMIN]/users/save.php            // 1.7.0 refactor
 [ADMIN]/groups/add.php            // 1.7.0 refactor
 [ADMIN]/groups/groups.php         // 1.7.0 refactor
+[ADMIN]/pages/settings2.php       // 1.7.0: saved by settings_save.php (fetch)
+[ADMIN]/pages/eggsurplus.js       // 1.7.0: add_child_page() is in page_settings.js
 
 # Framework
 [FRAMEWORK]/I.php                        // replaced by framework/Assets/I.php (AssetQueue shim)
@@ -151,6 +153,7 @@
 [TEMPLATE]/argos_theme_reloaded/templates/media_browse.htt
 [TEMPLATE]/argos_theme_reloaded/templates/media_rename.htt
 [TEMPLATE]/argos_theme_reloaded/templates/setparameter.htt
+[TEMPLATE]/argos_theme_reloaded/templates/pages_settings.htt     // replaced by theme_fallbacks pages_settings.twig
 
 [TEMPLATE]/wbce_flat_theme/templates/admintools.htt             // replaced by Twig
 [TEMPLATE]/wbce_flat_theme/templates/login.htt
@@ -167,6 +170,7 @@
 [TEMPLATE]/wbce_flat_theme/templates/media_browse.htt
 [TEMPLATE]/wbce_flat_theme/templates/media_rename.htt
 [TEMPLATE]/wbce_flat_theme/templates/setparameter.htt
+[TEMPLATE]/wbce_flat_theme/templates/pages_settings.htt          // replaced by theme_fallbacks pages_settings.twig
 
 [TEMPLATE]/wbce_flat_theme/css/themeextended.css
 [TEMPLATE]/wbce_flat_theme/images/preloader_blue.gif
@@ -192,7 +196,9 @@
 [INCLUDE]/quickSkin_alpha/
 [INCLUDE]/idna_convert/                   // obsolete since 1.7.0 
 [INCLUDE]/FlashMessages/                  // obsolete since 1.7.0. MessageBox is a standalone class now 
-[INCLUDE]/jscalendar/                     // obsolete since 1.7.0. Replaced with date_time_picker/flatpickr
+# [INCLUDE]/jscalendar/                   // obsolete since 1.7.0. Replaced with date_time_picker/flatpickr
+# [INCLUDE]/jscalendar/                   // keep the plugin for compatibility reasons (Itemz, Topics ...)
+
 [INCLUDE]/MarkdownReader/                 // 1.6.x; replaced by modules/MarkdownWbce (old reader.php read any file)
 [INCLUDE]/editarea/                       // obsolete since 1.7.0. Replaced with CodeMirror
 [INCLUDE]/yui/                            // obsolete since 1.7.0. No longer used

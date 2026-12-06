@@ -29,14 +29,6 @@
     flex-wrap: wrap;
 }
 .errorlogger-tool .el-settings-head .el-intro { flex: 1 1 20rem; }
-.errorlogger-tool .button.el-doc {
-    flex-shrink: 0;
-    background: var(--surface2);
-    color: var(--text-dim);
-    border: 1px solid var(--border);
-    text-decoration: none;
-}
-.errorlogger-tool .button.el-doc:hover { background: var(--surface3); color: var(--text); }
 
 .errorlogger-tool .cp-setting-name code {
     display: inline-block;

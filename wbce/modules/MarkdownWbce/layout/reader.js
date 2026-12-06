@@ -162,23 +162,37 @@ $(function () {
     // the same way a browser would.
     var docDir = document.body.dataset.docDir || '';
 
-    $article.on('click', 'a[href$=".md"]', function (e) {
+    $article.on('click', 'a[href*=".md"]', function (e) {
         var href = $(this).attr('href');
 
-        // Skip absolute external links
-        if (/^https?:\/\//i.test(href)) return;
+        // "<path>.md" or "<path>.md#anchor". Everything else keeps the
+        // browser's default: external links (any scheme, "//host"),
+        // "#anchor" alone, ".md" inside a query string.
+        var m = /^([^#?]+\.md)(#.*)?$/i.exec(href);
+        if (!m || /^([a-z][a-z0-9+.-]*:|\/\/)/i.test(m[1])) return;
 
         e.preventDefault();
 
-        var absHref = href.startsWith('/')
-            ? href
-            : new URL(href, window.location.origin + docDir + '/').pathname;
+        var hash    = m[2] || '';
+        var absHref = m[1].startsWith('/')
+            ? m[1]
+            : new URL(m[1], window.location.origin + docDir + '/').pathname;
 
-        var url = window.location.pathname
+        // The target is one of this reader's tabs: switch to that tab instead
+        // of dropping out of the document set (the tab bar would vanish).
+        var target = decodeURIComponent(absHref);
+        var $tab = $('.mdr-tab').filter(function () {
+            return $(this).attr('data-doc') === target;
+        }).first();
+        if ($tab.length) {
+            window.location.href = $tab.attr('href') + hash;
+            return;
+        }
+
+        window.location.href = window.location.pathname
                 + '?doc=' + encodeURIComponent(absHref)
-                + '&title=' + encodeURIComponent($(this).text());
-
-        window.location.href = url;
+                + '&title=' + encodeURIComponent($(this).text())
+                + hash;
     });
 
     // ── Mobile header toggle ──────────────────────────────────────────────────

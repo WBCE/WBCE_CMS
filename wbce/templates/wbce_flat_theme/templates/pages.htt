@@ -5,66 +5,11 @@
         <h2 class="page_titel card-header">{TEXT_PAGES}</h2>
         <div class="content-box card-body">{PAGE_TREE}</div>			 
     </div>
+    <div class="card {DISPLAY_ADD}">
+        <h2 class="page_titel card-header">{HEADING_ADD_PAGE}</h2>
+        {ADD_PAGE}
+    </div>
     <div class="fg4">
-        <div class="card {DISPLAY_ADD}">
-            <h2 class="page_titel card-header">{HEADING_ADD_PAGE}</h2>
-            <div class="content-box card-body">
-                <div class="addsite_insideborder">
-                    <form name="add" action="add.php" method="post">
-                        {FTAN}
-                        <div class="form-group">
-                            <label for="inputTitle">{TEXT_TITLE}</label>
-                            <input type="text" name="title" id="inputTitle" class="form-control" />
-                        </div>
-                        <div class="form-group">
-                            <label for="selectType">{TEXT_TYPE}</label>
-                            <select id="selectType" name="type" class="form-control">
-                                <!-- BEGIN module_list_block -->
-                                <option value="{VALUE}"{SELECTED}>{NAME}</option>
-                                <!-- END module_list_block -->
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="selectParent">{TEXT_PARENT}</label>
-                            <select id="selectParent" name="parent" class="form-control">
-                                {PARENT_OPTIONS}
-                            </select>
-                        </div>
-                        <div class="form-group">
-                            <label for="selectVisibility">{TEXT_VISIBILITY}</label>
-                            <select id="selectVisibility" name="visibility" onchange="javascript: toggleViewers();">
-                                <option value="public"{SELECTED}>{TEXT_PUBLIC}</option>
-                                <option value="private">{TEXT_PRIVATE}</option>
-                                <option value="registered">{TEXT_REGISTERED}</option>
-                                <option value="hidden">{TEXT_HIDDEN}</option>
-                                <option value="none">{TEXT_NONE}</option>
-                            </select>
-                        </div>
-                        <p><strong>{TEXT_ADMINISTRATORS}</strong></p>
-                        <!-- BEGIN group_list_block -->
-                        <div class="checkbox">
-                            <label>
-                                <input type="checkbox" name="admin_groups[]" id="admin_group_{ID}" value="{ID}" {CHECKED} {DISABLED} />
-                                {NAME}
-                            </label>
-                        </div>
-                        <!-- END group_list_block -->
-                        <div id="viewers" style="display: none;">
-                            <p><strong>{TEXT_REGISTERED_VIEWERS}</strong></p>
-                            <!-- BEGIN group_list_block2 -->
-                            <div class="checkbox">
-                                <label>
-                                    <input type="checkbox" name="viewing_groups[]" id="viewing_group_{ID}" value="{ID}" {CHECKED} {DISABLED} />
-                                    {NAME}
-                                </label>
-                            </div>
-                            <!-- END group_list_block2 -->
-                        </div>
-                        <button type="submit" name="save" class="btn btn-primary"><i class="fa fa-fw fa-plus"></i> {TEXT_ADD}</button>
-                    </form>
-                </div>
-            </div>
-        </div>
         <div class="card {DISPLAY_INTRO}">
             <h2 class="page_titel">{HEADING_MODIFY_INTRO_PAGE}</h2>
             <div class="content-box">
@@ -161,23 +106,10 @@
 
     });
 
+    // "add child page" in the page tree: admin/pages/page_settings.js
     function addChildPage(page_id)
     {
-        // find and select the page in the parent dropdown
-        $('#selectParent').val(page_id).trigger('change');
-
-        // set focus to add form
-        document.add.title.focus();
-    }
-
-    function toggleViewers() {
-        if (document.add.visibility.value == 'private') {
-            document.getElementById('viewers').style.display = 'block';
-        } else if (document.add.visibility.value == 'registered') {
-            document.getElementById('viewers').style.display = 'block';
-        } else {
-            document.getElementById('viewers').style.display = 'none';
-        }
+        window.WbcePageAdd?.setParent(page_id);
     }
 
 </script>

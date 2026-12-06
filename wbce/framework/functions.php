@@ -837,21 +837,34 @@ function varExposureFromResponse(int $iStatus, string $sBody): ?bool
  * "exposed" is re-checked on every call, so the warning disappears as soon as
  * the server is fixed.
  *
- * @param  bool $bForce  ignore the cached answer
- * @return bool|null     true = exposed, false = protected, null = unknown
- *                       (e.g. the server cannot reach itself — no warning then)
+ * Any other directory closed with protectVarDirectory() can be checked the
+ * same way, e.g. varDirectoryExposure(false, 'backups') — own cached answer
+ * (setting var_exposure_check_<dir>).
+ *
+ * @param  bool   $bForce  ignore the cached answer
+ * @param  string $sDir    directory below WB_PATH, default 'var'
+ * @return bool|null       true = exposed, false = protected, null = unknown
+ *                         (e.g. the server cannot reach itself — no warning
+ *                         then; also for an invalid $sDir)
  */
-function varDirectoryExposure(bool $bForce = false): ?bool
+function varDirectoryExposure(bool $bForce = false, string $sDir = 'var'): ?bool
 {
-    $sCached = (string) Settings::get('var_exposure_check', '');
+    $sDir = trim(str_replace('\\', '/', $sDir), '/');
+    if ($sDir === '' || !preg_match('#^[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*$#', $sDir) || !is_dir(WB_PATH . '/' . $sDir)) {
+        return null;
+    }
+    $sSetting = $sDir === 'var' ? 'var_exposure_check' : 'var_exposure_check_' . str_replace('/', '_', $sDir);
+
+    $sCached = (string) Settings::get($sSetting, '');
     if (!$bForce && preg_match('/^(\d+)\|([0u])$/', $sCached, $m) && time() - (int) $m[1] < 86400) {
         return $m[2] === 'u' ? null : false;
     }
-    if (!is_file(WB_PATH . '/var/access_check.txt')) {
-        @file_put_contents(WB_PATH . '/var/access_check.txt', varAccessCheckContent());
+    $sProbe = WB_PATH . '/' . $sDir . '/access_check.txt';
+    if (!is_file($sProbe)) {
+        @file_put_contents($sProbe, varAccessCheckContent());
     }
 
-    $sUrl    = rtrim(WB_URL, '/') . '/var/access_check.txt';
+    $sUrl    = rtrim(WB_URL, '/') . '/' . $sDir . '/access_check.txt';
     $iStatus = 0;
     $sBody   = '';
     if (function_exists('curl_init')) {
@@ -888,7 +901,7 @@ function varDirectoryExposure(bool $bForce = false): ?bool
     }
 
     $bResult = varExposureFromResponse($iStatus, $sBody);
-    Settings::set('var_exposure_check', time() . '|' . ($bResult === null ? 'u' : ($bResult ? '1' : '0')));
+    Settings::set($sSetting, time() . '|' . ($bResult === null ? 'u' : ($bResult ? '1' : '0')));
     return $bResult;
 }
 
@@ -1691,6 +1704,63 @@ function removePath(string $path, bool $empty = false): string
     }
 
     return 'RM_DIR_OK';
+}
+
+/**
+ * Removes the files and folders an earlier version of a module (or template)
+ * shipped and the current one does not — for upgrade.php.
+ * <code>
+ * removeObsoletePaths([
+ *     '/css',            // -> assets/backend.css
+ *     '/skel',           // renamed to twig/
+ *     '/initialize.php', // changed to initialize_be.php 
+ * ]);
+ * </code>
+ * Every entry is a path relative to the directory of the calling file (the
+ * module directory, when called from its upgrade.php). It prints one line per
+ * removal or problem, translated from the SIGNAL namespace, as
+ * "<module>/<path>"; a path that is not there (the normal case on a fresh
+ * install and on every upgrade after the first) is silent.
+ *
+ * Safe by construction: an entry with "..", an empty entry or "/" (the directory
+ * itself) is skipped and never reaches removePath(); a symbolic link is removed
+ * as a link, its target stays.
+ *
+ * @param string[]    $paths    Paths relative to $baseDir ('/css' or 'css')
+ * @param string|null $baseDir  Default: the directory of the file that calls this
+ * @param bool        $echo     false = print nothing, only return the signals
+ *
+ * @return array<string,string>  path => RM_* signal ('INVALID_PATH' for a skipped entry)
+ */
+function removeObsoletePaths(array $paths, ?string $baseDir = null, bool $echo = true): array
+{
+    if ($baseDir === null) {
+        $caller  = debug_backtrace(DEBUG_BACKTRACE_IGNORE_ARGS, 1)[0]['file'] ?? '';
+        $baseDir = dirname($caller);
+    }
+
+    $result = [];
+    foreach ($paths as $rel) {
+        $rel  = (string)$rel;
+        $full = wbceSafeRelativePath($baseDir, $rel, false);
+        if ($full === null) {
+            $result[$rel] = 'INVALID_PATH';
+            continue;
+        }
+
+        if (is_link($full)) {
+            $signal = (@unlink($full) || @rmdir($full)) ? 'RM_FILE_OK' : 'RM_PATH_COULD_NOT_REMOVE';
+        } else {
+            $signal = removePath($full);
+        }
+        $result[$rel] = $signal;
+
+        if ($echo && $signal !== 'RM_PATH_NOT_FOUND') {
+            $label = basename(realpath($baseDir) ?: $baseDir) . '/' . ltrim(str_replace('\\', '/', $rel), '/');
+            echo L_("SIGNAL['$signal']", $label) . '<br />';
+        }
+    }
+    return $result;
 }
 
 /**

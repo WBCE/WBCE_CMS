@@ -10,553 +10,95 @@
  * @license GNU GPL2 (or any later version)
  */
 
-// Create new admin object
-require('../../config.php');
-require_once(WB_PATH . '/framework/class.admin.php');
-$admin = new admin('Pages', 'pages_settings');
-// Include the WB functions file
-require_once(WB_PATH . '/framework/functions-utf8.php');
+/**
+ * Page settings — the form (pages_settings.twig). Logic in
+ * PageSettingsForm, saved by fetch (settings_save.php), no reload.
+ *
+ * @since 1.7.0  Twig + wbeSelect, replaces pages_settings.htt / settings2.php
+ */
 
-// Get page id
-if (!isset($_GET['page_id']) || !is_numeric($_GET['page_id'])) {
-    header("Location: index.php");
+require '../../config.php';
+require_once __DIR__ . '/PageSettingsForm.php';
+
+$admin = new Admin('Pages', 'pages_settings');
+
+$pageId = isset($_GET['page_id']) && is_numeric($_GET['page_id']) ? (int) $_GET['page_id'] : 0;
+if ($pageId <= 0) {
+    header('Location: index.php');
     exit(0);
-} else {
-    $page_id = (int)$_GET['page_id'];
 }
 
-/*
-if( (!($page_id = $admin->checkIDKEY('page_id', 0, $_SERVER['REQUEST_METHOD']))) ) {
-    $admin->print_error($MESSAGE['GENERIC_SECURITY_ACCESS']);
-    exit();
+$form = new PageSettingsForm($admin, $pageId);
+if (!$form->exists()) {
+    $admin->print_error($MESSAGE['PAGES_NOT_FOUND']);
 }
-*/
-
-$results = $database->query('SELECT * FROM `{TP}pages` WHERE `page_id` = ?', [$page_id]);
-$results_array = $results->fetchRow();
-
-// Work-out if we should check for existing page_code
-$field_set = $database->fieldExists('{TP}pages', 'page_code');
-
-if (!$admin->isPageAdmin($results_array['admin_groups'], $results_array['admin_users'])) {
+if (!$form->mayEdit()) {
     $admin->print_error($MESSAGE['PAGES_INSUFFICIENT_PERMISSIONS']);
 }
 
-// Get page details
-$results = $database->query('SELECT * FROM `{TP}pages` WHERE `page_id` = ?', [$page_id]);
-if ($database->hasError()) {
-    $admin->print_header();
-    $admin->print_error($database->getError());
-}
-if ($results->numRows() == 0) {
-    $admin->print_header();
-    $admin->print_error($MESSAGE['PAGES_NOT_FOUND']);
-}
-$results_array = $results->fetchRow();
+Alerts::ensureToastAssets();
+I::loadPlugin('include/wbeSelect');
+I::loadPlugin('include/CharCounter');
+I::insertJsFile(ADMIN_URL . '/pages/page_settings.js', 'BODY BTM-');
 
-// Get display name of person who last modified the page
-$user = $admin->get_user_details($results_array['modified_by']);
+$page   = $form->page();
+$values = $form->values();
 
-// Convert the unix ts for modified_when to human a readable form
-if ($results_array['modified_when'] != 0) {
-    $modified_ts = DateTimeFormat::time($results_array['modified_when']) . ', ' . DateTimeFormat::date($results_array['modified_when']);
-} else {
-    $modified_ts = 'Unknown';
+// "last modified by … at …"
+$modified = null;
+if ((int) $page['modified_when'] !== 0) {
+    $user     = $admin->get_user_details((int) $page['modified_by']);
+    $modified = [
+        'name'     => (string) ($user['display_name'] ?? ''),
+        'username' => (string) ($user['username'] ?? ''),
+        'when'     => DateTimeFormat::time((int) $page['modified_when']) . ', ' . DateTimeFormat::date((int) $page['modified_when']),
+    ];
 }
 
-// Setup template object, parse vars to it, then parse it
-// Create new template object
-$template = new Template(dirname($admin->correct_theme_source('pages_settings.htt')));
-// $template->debug = true;
-$template->set_file('page', 'pages_settings.htt');
-$template->set_block('page', 'main_block', 'main');
-$template->set_var('FTAN', $admin->getFTAN());
+// links in the card head: "modify page" and "manage sections" need
+// pages_modify; a menu_link page has no sections to manage
+$mayModify    = $admin->get_permission('pages_modify');
+$isMenuLink   = (int) $database->fetchValue(
+    "SELECT COUNT(*) FROM `{TP}sections` WHERE `page_id` = ? AND `module` = 'menu_link'", [$pageId]
+) > 0 && !(defined('MENU_LINK_TRANSFORMER') && MENU_LINK_TRANSFORMER == true);
+$showSections = $mayModify && !$isMenuLink && MANAGE_SECTIONS == 'enabled';
 
-// just get the last part of the link , everything behind last /
-$pos = strrpos($results_array['link'], "/");
-$len = strlen($results_array['link']);
-$cut = $pos - $len + 1;
-$restlink = substr($results_array['link'], $cut);
-
-
-$template->set_var(
-    array(
-        'PAGE_ID' => $results_array['page_id'],
-        // 'PAGE_IDKEY' => $admin->getIDKEY($results_array['page_id']),
-        'PAGE_IDKEY' => $results_array['page_id'],
-        'PAGE_TITLE' => ($results_array['page_title']),
-        'LINK_VALUE' => ($restlink),
-        'PAGE_EXTENSION' => (PAGE_EXTENSION),
-        'MENU_TITLE' => ($results_array['menu_title']),
-        'DESCRIPTION' => ($results_array['description']),
-        'KEYWORDS' => ($results_array['keywords']),
-        'MODIFIED_BY' => $user['display_name'],
-        'MODIFIED_BY_USERNAME' => $user['username'],
-        'MODIFIED_WHEN' => $modified_ts,
-        'ADMIN_URL' => ADMIN_URL,
-        'WB_URL' => WB_URL,
-        'THEME_URL' => THEME_URL
-    )
-);
-
-// Work-out if we should show the "manage sections" link
-$bShowMenuLink = $database->fetchValue("SELECT COUNT(*) FROM `{TP}sections` WHERE `page_id` = ? AND `module` = 'menu_link'", [$page_id]);
-if (defined("MENU_LINK_TRANSFORMER") && MENU_LINK_TRANSFORMER == true) {
-    $bShowMenuLink = false;
+// every select and how wbeSelect shows it
+$selects = [
+    'parent'     => ['customSelector' => 'flag-right', 'treeView' => true, 'useSearch' => true,
+                     'disable_search_threshold' => 0, 'searchFields' => ['text', 'right']],
+    'visibility' => ['customSelector' => 'cfg-visibility', 'useSearch' => false],
+    'target'     => ['customSelector' => 'flag-right', 'useSearch' => false],
+    'template'   => ['customSelector' => 'title_only'],
+    // shown only with page_languages / multiple_menus on: the template asks getSetting()
+    'language'   => ['customSelector' => 'cfg-lang'],
+    'menu'       => ['customSelector' => 'flag-right', 'useSearch' => false],
+];
+if ($form->usesPageCode()) {
+    $selects['page_code'] = ['customSelector' => 'flag-right', 'searchFields' => ['text', 'right']];
 }
-if ($bShowMenuLink) {
-    $template->set_var('DISPLAY_MANAGE_SECTIONS', 'display:none;');
-} elseif (MANAGE_SECTIONS == 'enabled') {
-    $template->set_var('TEXT_MANAGE_SECTIONS', $HEADING['MANAGE_SECTIONS']);
-} else {
-    $template->set_var('DISPLAY_MANAGE_SECTIONS', 'display:none;');
+$choices = [];
+foreach ($selects as $field => $widget) {
+    $choices[$field] = ['choices' => $form->options($field), 'widget' => $widget];
 }
 
-// "modify page" and "manage sections" both need pages_modify — without it
-// both pages refuse access, so neither link is shown
-if (!$admin->get_permission('pages_modify')) {
-    $template->set_var('DISPLAY_MODIFY', 'display:none;');
-    $template->set_var('DISPLAY_MANAGE_SECTIONS', 'display:none;');
-}
+$admin->getThemeFile('pages_settings.twig', [
+    'PAGE_ID'        => $pageId,
+    'VALUES'         => $values,
+    'SELECTS'        => $choices,
+    'GROUPS'         => $form->groups(),
+    'MODIFIED'       => $modified,
+    'PAGE_CODE_LABEL'     => Lang::has('TEXT', 'PAGE_CODE') ? L_('TEXT:PAGE_CODE') : 'Pagecode',
+    'PAGE_CODE_RESET_URL' => WB_URL . '/modules/mod_multilingual/update_keys.php?page_id=' . $pageId,
+    'MODIFY_URL'     => $mayModify ? ADMIN_URL . '/pages/modify.php?page_id=' . $pageId : '',
+    'SECTIONS_URL'   => $showSections ? ADMIN_URL . '/pages/sections.php?page_id=' . $pageId : '',
+    'BACK_URL'       => ADMIN_URL . '/pages/index.php',
+    // peeked, never consumed: the page saves any number of times
+    'TOKEN'          => $admin->getIDKEY($pageId, 'page_settings'),
+    'SAVE_URL'       => ADMIN_URL . '/pages/settings_save.php',
+    // the link preview under the filename
+    'PAGE_LINK'      => (string) $page['link'],
+    'LINK_URL'       => ADMIN_URL . '/pages/settings_link.php',
+]);
 
-// Visibility
-if ($results_array['visibility'] == 'public') {
-    $template->set_var('PUBLIC_SELECTED', ' selected="selected"');
-} elseif ($results_array['visibility'] == 'private') {
-    $template->set_var('PRIVATE_SELECTED', ' selected="selected"');
-} elseif ($results_array['visibility'] == 'registered') {
-    $template->set_var('REGISTERED_SELECTED', ' selected="selected"');
-} elseif ($results_array['visibility'] == 'hidden') {
-    $template->set_var('HIDDEN_SELECTED', ' selected="selected"');
-} elseif ($results_array['visibility'] == 'none') {
-    $template->set_var('NO_VIS_SELECTED', ' selected="selected"');
-}
-// Group list 1 (admin_groups)
-$admin_groups = explode(',', str_replace('_', '', $results_array['admin_groups']));
-
-$sql = 'SELECT * FROM `{TP}groups`';
-$get_groups = $database->query($sql);
-
-$template->set_block('main_block', 'group_list_block', 'group_list');
-// Insert admin group and current group first
-$admin_group_name = $get_groups->fetchRow();
-$template->set_var(
-    array(
-        'ID' => 1,
-        'TOGGLE' => '',
-        'DISABLED' => ' disabled="disabled"',
-        'LINK_COLOR' => '000000',
-        'CURSOR' => 'default',
-        'NAME' => $admin_group_name['name'],
-        'CHECKED' => ' checked="checked"'
-    )
-);
-$template->parse('group_list', 'group_list_block', true);
-while ($group = $get_groups->fetchRow()) {
-    // check if the user is a member of this group
-    $flag_disabled = '';
-    $flag_checked = '';
-    $flag_cursor = 'pointer';
-    $flag_color = '';
-    if (in_array($group["group_id"], $admin->get_groups_id())) {
-        $flag_disabled = ''; //' disabled';
-        $flag_checked = ''; //' checked';
-        $flag_cursor = 'default';
-        $flag_color = '000000';
-    }
-
-    // Check if the group is allowed to edit pages
-    $system_permissions = explode(',', $group['system_permissions']);
-    if (is_numeric(array_search('pages_modify', $system_permissions))) {
-        $template->set_var(
-            array(
-                'ID' => $group['group_id'],
-                'TOGGLE' => $group['group_id'],
-                'DISABLED' => $flag_disabled,
-                'LINK_COLOR' => $flag_color,
-                'CURSOR' => $flag_cursor,
-                'NAME' => $group['name'],
-                'CHECKED' => $flag_checked
-            )
-        );
-        if (is_numeric(array_search($group['group_id'], $admin_groups))) {
-            $template->set_var('CHECKED', ' checked="checked"');
-        } else {
-            if (!$flag_checked) {
-                $template->set_var('CHECKED', '');
-            }
-        }
-        $template->parse('group_list', 'group_list_block', true);
-    }
-}
-
-// Group list 2 (viewing_groups)
-$viewing_groups = explode(',', str_replace('_', '', $results_array['viewing_groups']));
-
-$sql = 'SELECT * FROM `{TP}groups`';
-$get_groups = $database->query($sql);
-
-$template->set_block('main_block', 'group_list_block2', 'group_list2');
-// Insert admin group and current group first
-$admin_group_name = $get_groups->fetchRow();
-$template->set_var(
-    array(
-        'ID' => 1,
-        'TOGGLE' => '',
-        'DISABLED' => ' disabled="disabled"',
-        'LINK_COLOR' => '000000',
-        'CURSOR' => 'default',
-        'NAME' => $admin_group_name['name'],
-        'CHECKED' => ' checked="checked"'
-    )
-);
-$template->parse('group_list2', 'group_list_block2', true);
-
-while ($group = $get_groups->fetchRow()) {
-    // check if the user is a member of this group
-    $flag_disabled = '';
-    $flag_checked = '';
-    $flag_cursor = 'pointer';
-    $flag_color = '';
-    if (in_array($group["group_id"], $admin->get_groups_id())) {
-        $flag_disabled = ''; //' disabled';
-        $flag_checked = ''; //' checked';
-        $flag_cursor = 'default';
-        $flag_color = '000000';
-    }
-
-    $template->set_var(
-        array(
-            'ID' => $group['group_id'],
-            'TOGGLE' => $group['group_id'],
-            'DISABLED' => $flag_disabled,
-            'LINK_COLOR' => $flag_color,
-            'CURSOR' => $flag_cursor,
-            'NAME' => $group['name'],
-            'CHECKED' => $flag_checked
-        )
-    );
-    if (is_numeric(array_search($group['group_id'], $viewing_groups))) {
-        $template->set_var('CHECKED', 'checked="checked"');
-    } else {
-        if (!$flag_checked) {
-            $template->set_var('CHECKED', '');
-        }
-    }
-
-    $template->parse('group_list2', 'group_list_block2', true);
-}
-
-// Show private viewers
-if ($results_array['visibility'] == 'private' or $results_array['visibility'] == 'registered') {
-    $template->set_var('DISPLAY_VIEWERS', '');
-} else {
-    $template->set_var('DISPLAY_VIEWERS', 'display:none;');
-}
-
-//-- insert page_code 20090904-->
-$template->set_var('DISPLAY_CODE_PAGE_LIST', ' id="multi_lingual" style="display:none;"');
-// Work-out if page languages feature is enabled
-if ((defined('PAGE_LANGUAGES') && PAGE_LANGUAGES) && $field_set && file_exists(WB_PATH . '/modules/mod_multilingual/update_keys.php')) {
-    // workout field is set but module missing
-    $TEXT['PAGE_CODE'] = empty($TEXT['PAGE_CODE']) ? 'Pagecode' : $TEXT['PAGE_CODE'];
-    $template->set_var(
-        array(
-            'DISPLAY_CODE_PAGE_LIST' => ' id="multi_lingual"',
-            'TEXT_PAGE_CODE' => $TEXT['PAGE_CODE'] . '&nbsp;[<a href="' . WB_URL . '/modules/mod_multilingual/update_keys.php?page_id=' . $page_id . '" onclick="return confirm(\'' . $TEXT['ARE_YOU_SURE'] . '\');"><span class="fa fa-trash"></span></a>]'
-        )
-    );
-
-    // Page_code list
-    function page_code_list($parent)
-    {
-        global $admin, $database, $template, $results_array, $pageCode;
-        $default_language = DEFAULT_LANGUAGE;
-
-        $get_pages = $database->query('SELECT * FROM `{TP}pages` WHERE `parent` = ? AND `language` = ? ORDER BY `position` ASC', [$parent, $default_language]);
-
-        while ($page = $get_pages->fetchRow()) {
-            if (($admin->page_is_visible($page) == false) && ($page['visibility'] <> 'none')) {
-                continue;
-            }
-
-            $template->set_var('FLAG_CODE_ICON', ' none ');
-            if ($page['parent'] == 0) {
-                $template->set_var('FLAG_CODE_ICON', 'url(' . WB_URL . '/languages/' . strtoupper($page['language']) . '.png)');
-            }
-
-            // If the current page cannot be parent, then its children neither
-            $list_next_level = true;
-            // Stop users from adding pages with a level of more than the set page level limit
-            if ($page['level'] + 1 <= PAGE_LEVEL_LIMIT) {
-                $can_modify = $admin->isPageAdmin($page['admin_groups'], $page['admin_users']);
-
-                $title_prefix = '';
-                for ($i = 1; $i <= $page['level']; $i++) {
-                    $title_prefix .= ' - - &nbsp;';
-                }
-                // $space = str_repeat('&nbsp;', 3);  $space.'&lt;'..'&gt;'
-                $template->set_var(
-                    array(
-                        'VALUE' => $page['page_code'],
-                        'PAGE_VALUE' => $title_prefix . $page['menu_title'],
-                        'PAGE_CODE' => $title_prefix . $page['page_id']
-                    )
-                );
-                if ($results_array['page_code'] == $page['page_code']) {
-                    $template->set_var('SELECTED', ' selected="selected"');
-                } elseif ($can_modify != true) {
-                    $template->set_var('SELECTED', ' disabled="disabled" class="disabled"');
-                } else {
-                    $template->set_var('SELECTED', '');
-                }
-                $template->parse('page_code_list', 'page_code_list_block', true);
-            }
-            if ($list_next_level) {
-                page_code_list($page['page_id']);
-            }
-        }
-    }
-
-    // Insert code_page values from page to modify
-    $template->set_block('main_block', 'page_code_list_block', 'page_code_list');
-    if ($admin->get_permission('pages_add_l0') == true or $results_array['level'] == 0) {
-        if ($results_array['parent'] == 0) {
-            $selected = ' selected';
-        } else {
-            $selected = '';
-        }
-        $template->set_var(
-            array(
-                'VALUE' => '',
-                'PAGE_CODE' => $TEXT['NONE'],
-                'PAGE_VALUE' => '',
-                'SELECTED' => $selected
-            )
-        );
-        $template->parse('page_code_list', 'page_code_list_block', true);
-    }
-    // get pagecode form this page_id
-    page_code_list(0);
-}
-//-- page code -->
-
-// Parent page list
-/* $database = new database();  */
-function parent_list($parent)
-{
-    global $admin, $database, $template, $results_array, $field_set;
-
-    $get_pages = $database->query('SELECT * FROM `{TP}pages` WHERE `parent` = ? ORDER BY `position` ASC', [$parent]);
-
-    while ($page = $get_pages->fetchRow()) {
-        /*if($admin->page_is_visible($page)==false)
-        {
-          continue;
-        } */
-
-        // if parent = 0 set flag_icon
-        $template->set_var('FLAG_ROOT_ICON', ' none ');
-        if ($page['parent'] == 0 && $field_set) {
-            $template->set_var('FLAG_ROOT_ICON', 'url(' . WB_URL . '/languages/' . strtoupper($page['language']) . '.png)');
-        }
-        // If the current page cannot be parent, then its children neither
-        $list_next_level = true;
-        // Stop users from adding pages with a level of more than the set page level limit
-        if ($page['level'] + 1 < PAGE_LEVEL_LIMIT) {
-            $can_modify = $admin->isPageAdmin($page['admin_groups'], $page['admin_users']);
-            // Title -'s prefix
-            $title_prefix = '';
-            for ($i = 1; $i <= $page['level']; $i++) {
-                $title_prefix .= ' - - &nbsp;';
-            }
-            $template->set_var(array(
-                'ID' => $page['page_id'],
-                'TITLE' => ($title_prefix . $page['menu_title']),
-                'MENU-TITLE' => ($title_prefix . $page['menu_title']),
-                'PAGE-TITLE' => ($title_prefix . $page['page_title']),
-                'FLAG_ICON' => ' none ',
-            ));
-
-            if ($results_array['parent'] == $page['page_id']) {
-                $template->set_var('SELECTED', ' selected="selected"');
-            } elseif ($results_array['page_id'] == $page['page_id']) {
-                $template->set_var('SELECTED', ' disabled="disabled" class="disabled"');
-                $list_next_level = false;
-            } elseif ($can_modify != true) {
-                $template->set_var('SELECTED', ' disabled="disabled" class="disabled"');
-            } else {
-                $template->set_var('SELECTED', '');
-            }
-            $template->parse('page_list2', 'page_list_block2', true);
-        }
-        if ($list_next_level) {
-            parent_list($page['page_id']);
-        }
-    }
-}
-
-$template->set_block('main_block', 'page_list_block2', 'page_list2');
-if ($admin->get_permission('pages_add_l0') == true or $results_array['level'] == 0) {
-    if ($results_array['parent'] == 0) {
-        $selected = ' selected="selected"';
-    } else {
-        $selected = '';
-    }
-    $template->set_var(array(
-        'ID' => '0',
-        'TITLE' => $TEXT['NONE'],
-        'SELECTED' => $selected
-    ));
-    $template->parse('page_list2', 'page_list_block2', true);
-}
-parent_list(0);
-
-if ($modified_ts == 'Unknown') {
-    $template->set_var('DISPLAY_MODIFIED', 'hide');
-} else {
-    $template->set_var('DISPLAY_MODIFIED', '');
-}
-
-// Templates list
-$template->set_block('main_block', 'template_list_block', 'template_list');
-
-$sql = 'SELECT * FROM `{TP}addons` WHERE `type` = "template" AND `function` = "template" order by `name`';
-if (($res_templates = $database->query($sql))) {
-    while ($rec_template = $res_templates->fetchRow()) {
-        // Check if the user has perms to use this template
-        if ($rec_template['directory'] == $results_array['template'] or $admin->get_permission($rec_template['directory'], 'template') == true) {
-            $template->set_var('VALUE', $rec_template['directory']);
-            $template->set_var('NAME', $rec_template['name']);
-            if ($rec_template['directory'] == $results_array['template']) {
-                $template->set_var('SELECTED', ' selected="selected"');
-            } else {
-                $template->set_var('SELECTED', '');
-            }
-            $template->parse('template_list', 'template_list_block', true);
-        }
-    }
-}
-
-// Menu list
-if (MULTIPLE_MENUS == false) {
-    $template->set_var('DISPLAY_MENU_LIST', 'display:none;');
-}
-// Include template info file (if it exists)
-if ($results_array['template'] != '') {
-    $template_location = WB_PATH . '/templates/' . $results_array['template'] . '/info.php';
-} else {
-    $template_location = WB_PATH . '/templates/' . DEFAULT_TEMPLATE . '/info.php';
-}
-if (file_exists($template_location)) {
-    require($template_location);
-}
-// Check if $menu is set
-if (!isset($menu[1]) or $menu[1] == '') {
-    // Make our own menu list
-    $menu[1] = $TEXT['MAIN'];
-}
-// Add menu options to the list
-$template->set_block('main_block', 'menu_list_block', 'menu_list');
-foreach ($menu as $number => $name) {
-    $template->set_var('NAME', $name);
-    $template->set_var('VALUE', $number);
-    if ($results_array['menu'] == $number) {
-        $template->set_var('SELECTED', ' selected="selected"');
-    } else {
-        $template->set_var('SELECTED', '');
-    }
-    $template->parse('menu_list', 'menu_list_block', true);
-}
-
-// Insert language values
-$template->set_block('main_block', 'language_list_block', 'language_list');
-
-$sql = 'SELECT * FROM `{TP}addons` WHERE `type` = "language" ORDER BY `name`';
-if (($res_languages = $database->query($sql))) {
-    while ($rec_language = $res_languages->fetchRow()) {
-        $l_codes[$rec_language['name']] = $rec_language['directory'];
-        $l_names[$rec_language['name']] = entities_to_7bit($rec_language['name']); // sorting-problem workaround
-    }
-    asort($l_names);
-
-    foreach ($l_names as $l_name => $v) {
-        $langIcons = (empty($l_codes[$l_name])) ? 'none' : strtolower($l_codes[$l_name]);
-        // Insert code and name
-        $template->set_var(array(
-            'VALUE' => $l_codes[$l_name],
-            'NAME' => $l_name,
-            'FLAG_LANG_ICONS' => 'url(' . WB_URL . '/languages/' . $langIcons . '.png)',
-        ));
-        // Check if it is selected
-        if ($results_array['language'] == $l_codes[$l_name]) {
-            $template->set_var('SELECTED', ' selected="selected"');
-        } else {
-            $template->set_var('SELECTED', '');
-        }
-        $template->parse('language_list', 'language_list_block', true);
-    }
-}
-
-// Select disabled if searching is disabled
-if ($results_array['searching'] == 0) {
-    $template->set_var('SEARCHING_DISABLED', ' selected="selected"');
-}
-// Select what the page target is
-switch ($results_array['target']) {
-    case '_top':
-        $template->set_var('TOP_SELECTED', ' selected="selected"');
-        break;
-    case '_self':
-        $template->set_var('SELF_SELECTED', ' selected="selected"');
-        break;
-    case '_blank':
-        $template->set_var('BLANK_SELECTED', ' selected="selected"');
-        break;
-}
-
-// Insert language text
-$template->set_var(array(
-    'HEADING_MODIFY_PAGE_SETTINGS' => $HEADING['MODIFY_PAGE_SETTINGS'],
-    'HEADING_MODIFY_PAGE' => $HEADING['MODIFY_PAGE'],
-    'TEXT_CURRENT_PAGE' => $TEXT['CURRENT_PAGE'],
-    'TEXT_MODIFY' => $TEXT['MODIFY'],
-    'TEXT_MODIFY_PAGE' => $HEADING['MODIFY_PAGE'],
-    'LAST_MODIFIED' => $MESSAGE['PAGES_LAST_MODIFIED'],
-    'TEXT_PAGE_TITLE' => $TEXT['PAGE_TITLE'],
-    'TEXT_MENU_TITLE' => $TEXT['MENU_TITLE'],
-    'TEXT_FILENAME' => $TEXT['FILENAME'],
-    'TEXT_TYPE' => $TEXT['TYPE'],
-    'TEXT_MENU' => $TEXT['MENU'],
-    'TEXT_PARENT' => $TEXT['PARENT'],
-    'TEXT_VISIBILITY' => $TEXT['VISIBILITY'],
-    'TEXT_PUBLIC' => $TEXT['PUBLIC'],
-    'TEXT_PRIVATE' => $TEXT['PRIVATE'],
-    'TEXT_REGISTERED' => $TEXT['REGISTERED'],
-    'TEXT_NONE' => $TEXT['NONE'],
-    'TEXT_HIDDEN' => $TEXT['HIDDEN'],
-    'TEXT_TEMPLATE' => $TEXT['TEMPLATE'],
-    'TEXT_TARGET' => $TEXT['TARGET'],
-    'TEXT_SYSTEM_DEFAULT' => $TEXT['SYSTEM_DEFAULT'],
-    'TEXT_PLEASE_SELECT' => $TEXT['PLEASE_SELECT'],
-    'TEXT_NEW_WINDOW' => $TEXT['NEW_WINDOW'],
-    'TEXT_SAME_WINDOW' => $TEXT['SAME_WINDOW'],
-    'TEXT_TOP_FRAME' => $TEXT['TOP_FRAME'],
-    'TEXT_ADMINISTRATORS' => $TEXT['ADMINISTRATORS'],
-    'TEXT_ALLOWED_VIEWERS' => $TEXT['ALLOWED_VIEWERS'],
-    'TEXT_DESCRIPTION' => $TEXT['DESCRIPTION'],
-    'TEXT_KEYWORDS' => $TEXT['KEYWORDS'],
-    'TEXT_SEARCHING' => $TEXT['SEARCHING'],
-    'TEXT_LANGUAGE' => $TEXT['LANGUAGE'],
-    'TEXT_ENABLED' => $TEXT['ENABLED'],
-    'TEXT_DISABLED' => $TEXT['DISABLED'],
-    'TEXT_SAVE' => $TEXT['SAVE'],
-    'TEXT_RESET' => $TEXT['RESET'],
-    'TEXT_BACK' => $TEXT['BACK']
-));
-
-$template->parse('main', 'main_block', false);
-$template->pparse('output', 'page');
-
-// Print admin footer
 $admin->print_footer();

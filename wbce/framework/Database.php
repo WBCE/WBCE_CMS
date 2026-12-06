@@ -320,6 +320,7 @@ class Database
         $sql = $this->prep($sql);
         if ($this->driver === 'sqlite') {
             $sql = $this->translateInsertSet($sql);
+            $sql = $this->translateLimitedWrite($sql);
             if ($this->isLastInsertIdQuery($sql)) {
                 $this->error = '';
                 return DatabaseResult::fromSingleValue($this->pdo->lastInsertId());
@@ -357,6 +358,61 @@ class Database
      * variant fails loudly with its own SQLite syntax error rather than
      * being silently mistranslated into something that runs but is wrong.
      */
+    /**
+     * Rewrites MySQL's `UPDATE … LIMIT n` / `DELETE … LIMIT n` for SQLite,
+     * which rejects LIMIT there ("near LIMIT: syntax error" — PHP's SQLite
+     * is built without SQLITE_ENABLE_UPDATE_DELETE_LIMIT):
+     *
+     *   DELETE FROM t WHERE cond LIMIT n
+     *   → DELETE FROM t WHERE rowid IN (SELECT rowid FROM t WHERE cond LIMIT n)
+     *
+     * The same for UPDATE. Equivalent, not just "LIMIT dropped": at most n
+     * rows change, as on MySQL (without ORDER BY MySQL picks them freely,
+     * too); "?" values keep their order. Like translateInsertSet() a safety
+     * net for modules — core code leaves LIMIT out (a condition on the
+     * primary key hits one row anyway). Bails out (returns $sql unchanged)
+     * on ORDER BY, joins, sub-selects, aliases or anything else it does not
+     * recognise, so such a query fails with SQLite's own error.
+     */
+    private function translateLimitedWrite(string $sql): string
+    {
+        if (!preg_match('/^\s*(UPDATE|DELETE)\b/i', $sql) || stripos($sql, 'LIMIT') === false) {
+            return $sql;
+        }
+        // string literals out of the way, so a quoted "WHERE"/"LIMIT" cannot
+        // split the statement
+        $literals = [];
+        $masked = preg_replace_callback(
+            '/\'(?:[^\'\\\\]|\\\\.|\'\')*\'|"(?:[^"\\\\]|\\\\.|"")*"/s',
+            static function (array $m) use (&$literals): string {
+                $literals[] = $m[0];
+                return "\x01" . (count($literals) - 1) . "\x01";
+            },
+            $sql
+        );
+        if ($masked === null || preg_match('/\b(ORDER\s+BY|JOIN|SELECT|OFFSET|RETURNING)\b|,\s*\d+\s*;?\s*$/i', $masked)) {
+            return $sql;
+        }
+        $table = '(`[^`]+`|[\w.]+)';
+        $limit = '\s+LIMIT\s+(\d+|\?)\s*;?\s*$';
+        if (preg_match('/^\s*DELETE\s+FROM\s+' . $table . '(?:\s+WHERE\s+(.+?))?' . $limit . '/is', $masked, $m)) {
+            [, $t, $where, $n] = $m;
+            $rewritten = "DELETE FROM $t WHERE rowid IN (SELECT rowid FROM $t"
+                       . ($where !== '' ? " WHERE $where" : '') . " LIMIT $n)";
+        } elseif (preg_match('/^\s*UPDATE\s+' . $table . '\s+SET\s+(.+?)(?:\s+WHERE\s+(.+?))?' . $limit . '/is', $masked, $m)) {
+            [, $t, $set, $where, $n] = $m;
+            $rewritten = "UPDATE $t SET $set WHERE rowid IN (SELECT rowid FROM $t"
+                       . ($where !== '' ? " WHERE $where" : '') . " LIMIT $n)";
+        } else {
+            return $sql;
+        }
+        return preg_replace_callback(
+            '/\x01(\d+)\x01/',
+            static fn (array $m): string => $literals[(int) $m[1]],
+            $rewritten
+        );
+    }
+
     private function translateInsertSet(string $sql): string
     {
         if (!preg_match(

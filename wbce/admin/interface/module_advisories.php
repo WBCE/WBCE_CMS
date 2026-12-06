@@ -102,6 +102,19 @@ return [
         ],
     ],
 
+    'rss_feed_all' => [
+        'fixed'   => '0.4.5',   // up to 0.4.4: include.php requires framework/class.frontend.php (gone in 1.7)
+        'current' => '0.4.5',
+        'url'     => 'https://addons.wbce.org/pages/addons.php?do=item&item=104',
+        'breaks'  => 'site',
+        'running' => true,      // a snippet: include.php is loaded on every frontend page
+        'texts'   => [
+            'EN' => ['dropped' => 'Up to version 0.4.4 the module loads a core file WBCE 1.7 no longer ships (framework/class.frontend.php). As it runs on every page, the whole website stays blank; the backend still works. Version {fixed} is adapted to WBCE 1.7.'],
+            'DE' => ['dropped' => 'Bis Version 0.4.4 lädt das Modul eine Kerndatei, die WBCE 1.7 nicht mehr mitliefert (framework/class.frontend.php). Weil es auf jeder Seite läuft, bleibt die ganze Website leer; das Backend funktioniert weiter. Version {fixed} ist an WBCE 1.7 angepasst.'],
+            'NL' => ['dropped' => 'Tot en met versie 0.4.4 laadt de module een kernbestand dat WBCE 1.7 niet meer meelevert (framework/class.frontend.php). Omdat ze op elke pagina draait, blijft de hele website leeg; de backend werkt nog. Versie {fixed} is aangepast aan WBCE 1.7.'],
+        ],
+    ],
+
     'wbstats' => [
         'fixed'    => '0.2.5.11',   // SQL injection in class.count.php (getUTM()) closed
         'current'  => '0.2.5.12',

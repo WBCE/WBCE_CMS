@@ -144,30 +144,7 @@
         initWidgets();
     }
 
-    // ── Character counters (limits from wbSeoTool, see the registry) ────
-    // Same rule as the tool's page tree: below the minimum or above the
-    // optimum is red, in between green.
-    const updateCounter = (box) => {
-        const field = document.getElementById(box.dataset.for);
-        if (!field) return;
-        const len       = [...field.value].length;   // characters, not UTF-16 units
-        const min       = Number(box.dataset.min);
-        const optimum   = Number(box.dataset.optimum);
-        const remaining = optimum - len;
-        let text = String(len);
-        if (box.dataset.remaining === '1') {
-            const tpl = remaining >= 0 ? form.dataset.counterLeft : form.dataset.counterOver;
-            text += ` (${tpl.replace('%d', Math.abs(remaining))})`;
-        }
-        box.textContent = text;
-        const good = len >= min && len <= optimum;
-        box.classList.toggle('is-good', good);
-        box.classList.toggle('is-bad', !good);
-    };
-    form.querySelectorAll('.cp-counter[data-for]').forEach((box) => {
-        updateCounter(box);
-        document.getElementById(box.dataset.for)?.addEventListener('input', () => updateCounter(box));
-    });
+    // Character counters: include/CharCounter/CharCounter.js (loaded by index.php)
 
     // The "fixed offset, please pick your real zone" note goes as soon as a
     // real zone is chosen (an Etc/… zone brings it back).

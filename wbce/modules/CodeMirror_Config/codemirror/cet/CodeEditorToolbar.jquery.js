@@ -364,15 +364,25 @@ function getCMMode(ext) {
             // ── Measure available width BEFORE any DOM changes ──────────────
             // Must happen before wrap() and before CM init — both can expand
             // the container and corrupt any measurement taken afterwards.
-            var _measuredWidth = (function() {
-                var el = textarea[0].parentElement;
+            // The CONTENT width of the nearest visible ancestor counts: its
+            // padding and border are not available to the editor (measuring the
+            // outer width made the editor stick out of cards with padding, and
+            // inside a hidden tab the first visible ancestor is a wider one).
+            function _availWidth(el) {
                 while (el && el !== document.body) {
                     var r = el.getBoundingClientRect();
-                    if (r.width > 20) return Math.floor(r.width);
+                    if (r.width > 20) {
+                        var cs = window.getComputedStyle(el);
+                        var w = r.width
+                            - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0)
+                            - (parseFloat(cs.borderLeftWidth) || 0) - (parseFloat(cs.borderRightWidth) || 0);
+                        if (w > 20) return Math.floor(w);
+                    }
                     el = el.parentElement;
                 }
-                return Math.floor(window.innerWidth * 0.85);
-            })();
+                return 0;
+            }
+            var _measuredWidth = _availWidth(textarea[0].parentElement) || Math.floor(window.innerWidth * 0.85);
 
             // ── DOM: wrap textarea in container ───────────────────────────
             textarea.wrap('<div class="ce-container" id="' + instanceId + '"></div>');
@@ -445,17 +455,26 @@ function getCMMode(ext) {
                     editor.setSize('100%', Math.max(200, totalH - headH - footH - 12));
                     editor.refresh();
                 } else {
-                    // Normal mode: re-measure the nearest fixed-width ancestor.
-                    var el = container[0].parentElement;
-                    var rw = _measuredWidth;
-                    while (el && el !== document.body) {
-                        var r = el.getBoundingClientRect();
-                        if (r.width > 20) { rw = Math.floor(r.width); break; }
-                        el = el.parentElement;
-                    }
-                    _applySize(rw);
+                    // Normal mode: re-measure the nearest visible ancestor.
+                    _applySize(_availWidth(container[0].parentElement) || _measuredWidth);
                 }
             });
+
+            // The window is not the only thing that changes the room: a hidden tab
+            // that becomes visible, a sidebar that opens. Watch the parent itself.
+            var _roObserver = null;
+            if (window.ResizeObserver && container[0].parentElement) {
+                var _roLast = 0;
+                _roObserver = new ResizeObserver(function() {
+                    if (container.hasClass('fullscreen')) return;
+                    var w = _availWidth(container[0].parentElement);
+                    if (w && w !== _roLast) {
+                        _roLast = w;
+                        _applySize(w);
+                    }
+                });
+                _roObserver.observe(container[0].parentElement);
+            }
 
             editor.getWrapperElement().style.fontSize = initialFontSize + 'px';
             editor.refresh();
@@ -561,6 +580,7 @@ function getCMMode(ext) {
             // Cleanup resize listener when editor is removed from DOM
             textarea.on('remove', function() {
                 $(window).off('resize.cet-' + instanceId);
+                if (_roObserver) _roObserver.disconnect();
             });
         });
     };
