@@ -82,6 +82,10 @@
         timer = null;
     };
     document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
+    // content added later (fetch, htmx) is made relative at once, not on the
+    // next tick: document.dispatchEvent(new Event('wbce:relative-time'))
+    document.addEventListener('wbce:relative-time', update);
+    document.addEventListener('htmx:afterSettle', update);
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', start);
