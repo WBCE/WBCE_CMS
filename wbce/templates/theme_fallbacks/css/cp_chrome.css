@@ -184,6 +184,35 @@ nav.cp-tabs a {
     transition: color .12s, background .12s;
 }
 
+/*
+ * .button-tab — a tab that is an action, not a place: help, documentation.
+ * <li><a class="tab button-tab" href="…">Help</a></li>
+ * Smaller dark pill that sits a little above the bar's edge, white text; it never
+ * takes .sel. The colours are the bar's glass: --tab-button-bg / -hover override them.
+ */
+nav.cp-tabs a.tab.button-tab {
+    align-self: center;
+    margin: 0 0 .25rem .15rem;
+    padding: .3em .8em;
+    gap: .45em;
+    font-size: .9em;
+    font-weight: 600;
+    color: #fff;
+    background: #48607d;
+    border: 1px solid #cbcfd85c;
+    border-radius: var(--r);
+}
+/* last in the bar: some air to the right edge */
+nav.cp-tabs li:last-child > a.tab.button-tab {
+    margin-right: .5rem;
+}
+
+nav.cp-tabs a.tab.button-tab:hover,
+nav.cp-tabs a.tab.button-tab:focus-visible {
+    color: #fff;
+    background: var(--tab-button-bg-hover, rgba(0,0,0,.42));
+}
+
 
 /* ── Sub tab bar ───────────────────────────────────────────────────
    Second navigation level, sits between nav.cp-tabs and .cp-pane-inlay.
