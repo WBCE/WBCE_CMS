@@ -80,13 +80,13 @@ function L_(string $str, mixed ...$args): string
     while ($i < $count) {
         $arg = $args[$i];
 
-        if (is_string($arg) && _wbe_is_key($arg)) {
+        if (is_string($arg) && _wbe_is_arg_key($arg)) {
             [$ns, $key] = _wbe_parse_key($arg);
 
             if (!Lang::has($ns, $key)) {
                 // 1. Next plain-string arg as explicit fallback
                 $next = $args[$i + 1] ?? null;
-                if ($next !== null && is_string($next) && !_wbe_is_key($next)) {
+                if ($next !== null && is_string($next) && !_wbe_is_arg_key($next)) {
                     $processed[] = $next;
                     $i += 2;
                     continue;
@@ -147,6 +147,23 @@ function _wbe_is_key(string $s): bool
         '/^\{?[A-Z][A-Z0-9_]*(?::[A-Z0-9_]+|\[[A-Z0-9_]+\])\}?$/i',
         $s
     );
+}
+
+/**
+ * Is an ARGUMENT of L_() a translation key?
+ *
+ * Arguments are data as often as keys: 'Zeile:12', '12:30', 'Name:Max' have the
+ * shape NS:KEY. It counts as a key only when NS is a namespace that is loaded
+ * (TEXT, MENU, MOD_BACKUP, …); a missing KEY of a known namespace still takes the
+ * fallback / hint route, text of any other kind is inserted as it is.
+ */
+function _wbe_is_arg_key(string $s): bool
+{
+    if (!_wbe_is_key($s)) {
+        return false;
+    }
+    [$ns] = _wbe_parse_key($s);
+    return $ns !== '' && isset(Lang::getRegistry()[$ns]);
 }
 
 /**
@@ -241,32 +258,36 @@ function _wbe_resolve(string $input): string
 }
 
 /**
- * Apply %s and %1$s positional substitutions.
+ * Apply %s / %d and positional %1$s / %2$d substitutions.
  *
- * Two separate passes avoid optional capture-group null issues across
- * PHP/PCRE versions that affect preg_replace_callback.
+ * One pass with a callback: the arguments are inserted literally — a value
+ * such as 'costs $1' or 'C:\1' is no back-reference — and %d is filled as
+ * well (as an integer). "%%" stays as it is, a placeholder without an argument
+ * left stays in the text.
  */
 function _wbe_sprintf(string $str, array $args): string
 {
     if (empty($args) || !str_contains($str, '%')) return $str;
 
-    // Pass 1 — positional: %1$s %2$s (required digit group, no ambiguity)
-    $str = preg_replace_callback(
-        '/%([1-9]\d*)\$s/',
-        static function (array $m) use ($args): string {
-            return (string)($args[(int)$m[1] - 1] ?? '');
+    $next = 0;   // sequential placeholders count on their own, as in sprintf()
+    return preg_replace_callback(
+        '/%%|%(?:([1-9]\d*)\$)?([sd])/',
+        static function (array $m) use ($args, &$next): string {
+            if ($m[0] === '%%') {
+                return '%%';
+            }
+            if (($m[1] ?? '') !== '') {
+                $i = (int)$m[1] - 1;
+                if (!array_key_exists($i, $args)) return '';
+            } else {
+                $i = $next;
+                if (!array_key_exists($i, $args)) return $m[0];
+                $next++;
+            }
+            return $m[2] === 'd' ? (string)(int)$args[$i] : (string)$args[$i];
         },
         $str
     );
-
-    // Pass 2 — sequential: replace each %s one at a time with next arg
-    foreach ($args as $arg) {
-        $new = preg_replace('/%s/', (string)$arg, $str, 1);
-        if ($new === $str) break;   // no more %s in string
-        $str = $new;
-    }
-
-    return $str;
 }
 
 } // end function_exists guard
