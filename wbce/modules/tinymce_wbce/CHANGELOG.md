@@ -2,6 +2,11 @@
 
 *Changelog entries from v0.2.53 onward are written in English.*
 
+## v0.4.4 — 2026-12-07
+
+### Fixed
+- **A space typed at the end of a paragraph became a lasting `&nbsp;`** (mainly Firefox). Cause is TinyMCE's bundled `visualchars` plugin, which this module keeps on permanently for the soft-hyphen dots: [tinymce/tinymce#10391](https://github.com/tinymce/tinymce/issues/10391), open upstream without a fix. Replaced by `plugins/visualcharsplus` — the community workaround attached to that issue (built from TinyMCE 8.8.2's visualchars, taken over unchanged): an `&nbsp;` right before the caret is turned back into a normal space as typing goes on. It also shows the narrow no-break space U+202F. Loaded in `include.php` and the configurator preview instead of `visualchars`; `wbce_shy` calls `mceVisualCharsPlus` (falls back to `mceVisualChars`, does nothing if neither is loaded). With `entity_encoding: 'raw'` such characters are stored as raw U+00A0 and look like normal spaces in the source — `&nbsp;` already saved stays as it is.
+
 ## v0.4.3 — 2026-11-29
 
 ### Changed

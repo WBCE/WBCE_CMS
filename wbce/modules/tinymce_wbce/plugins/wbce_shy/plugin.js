@@ -20,11 +20,17 @@
         function insertShy() {
             // entity_encoding:'raw' keeps this as the raw U+00AD character
             editor.insertContent('­');
-            // visualchars only redecorates on keydown (throttled) — its sole
-            // public hook is the mceVisualChars toggle. Off+on redecorates
+            // The invisible-chars plugin only redecorates on keydown (throttled)
+            // — its sole public hook is the toggle command. Off+on redecorates
             // immediately so the pink dot shows without further typing.
-            editor.execCommand('mceVisualChars');
-            editor.execCommand('mceVisualChars');
+            // visualcharsplus (default) or the bundled visualchars; neither may
+            // be loaded (e.g. front-end editing), then there is nothing to do.
+            var cmd = editor.queryCommandSupported('mceVisualCharsPlus') ? 'mceVisualCharsPlus'
+                    : editor.queryCommandSupported('mceVisualChars')     ? 'mceVisualChars' : null;
+            if (cmd) {
+                editor.execCommand(cmd);
+                editor.execCommand(cmd);
+            }
         }
 
         // "a-b" glyph as a flat icon

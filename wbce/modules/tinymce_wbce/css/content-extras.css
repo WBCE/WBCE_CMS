@@ -6,8 +6,9 @@
  * are stripped by TinyMCE's serializer on save.
  *
  * Soft hyphens (U+00AD, inserted by plugins/wbce_shy) are invisible by
- * nature — the bundled "visualchars" plugin (enabled permanently via
- * visualchars_default_state) wraps them in span.mce-shy, which we render
+ * nature — plugins/visualcharsplus (replaces the bundled "visualchars",
+ * enabled permanently via visualchars_default_state) wraps them in
+ * span.mce-shy, which we render
  * as a small light-pink dot so editors can see where break opportunities sit.
  *
  * @license GNU GPL2
@@ -30,8 +31,8 @@ span.mce-shy::after {
     display: none !important;
 }
 
-/* visualchars also decorates non-breaking spaces — keep those unobtrusive
-   (we only enable the plugin for the shy markers) */
+/* The plugin also decorates non-breaking spaces (and U+202F, which carries
+   mce-nbsp too) — keep those unobtrusive (we enable it for the shy markers) */
 span.mce-nbsp {
     background: transparent;
 }

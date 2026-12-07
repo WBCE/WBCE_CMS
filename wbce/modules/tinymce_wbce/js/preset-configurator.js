@@ -533,10 +533,13 @@ function mceConfig(id, content, isMin) {
     // core plugins/skins/icons: re-fetched after a TinyMCE update, not mixed from cache
     cache_suffix: '?v=' + tinymce.majorVersion + '.' + tinymce.minorVersion,
     base_url: TKFG_CONFIG.modUrl + '/tinymce', suffix: '.min',
-    plugins: 'lists link image table code fullscreen charmap media emoticons visualchars'
+    // Invisible characters via plugins/visualcharsplus, not the bundled
+    // 'visualchars' (tinymce/tinymce#10391) — same as include.php.
+    plugins: 'lists link image table code fullscreen charmap media emoticons'
              + (s.wordcount === '1' && !isMin ? ' wordcount' : ''),
     visualchars_default_state: true,
     external_plugins: {
+      visualCharsPlus: TKFG_CONFIG.modUrl + '/plugins/visualcharsplus/plugin.js',
       wbdroplets:   TKFG_CONFIG.modUrl + '/plugins/wbdroplets/plugin.js',
       wblink:       TKFG_CONFIG.modUrl + '/plugins/wblink/plugin.js',
       wbcodemirror: TKFG_CONFIG.modUrl + '/plugins/wbcodemirror/plugin.js',

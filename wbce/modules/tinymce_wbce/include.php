@@ -249,6 +249,7 @@ if (!function_exists('tinymce_wbce_render_editor')) {
         $shyVer    = @filemtime(TINYMCE_MOD_PATH . '/plugins/wbce_shy/plugin.js') ?: 1;
         $csVer     = @filemtime(TINYMCE_MOD_PATH . '/plugins/wbce_codesample/plugin.js') ?: 1;
         $histVer   = @filemtime(TINYMCE_MOD_PATH . '/plugins/wbce_history/plugin.js') ?: 1;
+        $vcpVer    = @filemtime(TINYMCE_MOD_PATH . '/plugins/visualcharsplus/plugin.js') ?: 1;
         // Same cache-bust for the wbeSelect assets the link plugin lazy-loads at
         // runtime — runtime-injected <script>/<link> often bypass the browser's
         // hard-reload cache clearing, so without this an edited wbeSelect keeps
@@ -639,11 +640,16 @@ HTML;
         // 'link' is NOT in this bundled list — our own merged plugin below fully
         // replaces TinyMCE's stock link plugin (generic link + internal WBCE page
         // picker in one dialog; the old separate 'wblink' button is merged into it).
-        // visualchars runs permanently (default state below) so soft hyphens
-        // show as pink dots — styled in css/content-extras.css, editor-only.
-        plugins:         ['lists','image','table','code','fullscreen','charmap','media','emoticons','visualchars'],
+        // Invisible characters are shown permanently (default state below) so
+        // soft hyphens show as pink dots — styled in css/content-extras.css,
+        // editor-only. Done by plugins/visualcharsplus, NOT the bundled
+        // 'visualchars': that one turns a space typed at the end of a block
+        // into a lasting &nbsp; (tinymce/tinymce#10391). Never load both —
+        // they register the same option.
+        plugins:         ['lists','image','table','code','fullscreen','charmap','media','emoticons'],
         visualchars_default_state: true,
         external_plugins: {
+            'visualCharsPlus': TINYMCE_PLUGINS_URL + '/visualcharsplus/plugin.js?v={$vcpVer}',
             'link':         TINYMCE_PLUGINS_URL + '/link/plugin.min.js?v={$linkVer}',
             'fa_picker':    TINYMCE_PLUGINS_URL + '/fa_picker/plugin.min.js?v={$faVer}',
             'wbce_casechange': TINYMCE_PLUGINS_URL + '/wbce_casechange/plugin.js?v={$ccVer}',
