@@ -82,11 +82,29 @@ class LinkResolver
     public static function providerFor(string $keyword): ?self
     {
         $providers = self::discoverProviders();
-        if (!isset($providers[$keyword])) {
+
+        // Matched case-insensitively on purpose. discoverProviders() keys by
+        // the module DIRECTORY, which may be CamelCase ("Blog",
+        // "EventCalendar"), while resolveContent() lowercases a token's
+        // keyword before coming here. An exact isset() therefore made every
+        // module with a capital in its directory name unreachable through
+        // [keyword:id] — it simply never matched. That went unnoticed while
+        // the only providers were news_img, oneforall, global_comments and
+        // catalogue_hub, all lowercase.
+        $hit = $providers[$keyword] ?? null;
+        if ($hit === null) {
+            foreach ($providers as $dir => $entry) {
+                if (strcasecmp($dir, $keyword) === 0) {
+                    $hit = $entry;
+                    break;
+                }
+            }
+        }
+        if ($hit === null) {
             return null;
         }
 
-        [$class, $file] = $providers[$keyword];
+        [$class, $file] = $hit;
 
         if (!class_exists($class)) {
             require_once $file;
