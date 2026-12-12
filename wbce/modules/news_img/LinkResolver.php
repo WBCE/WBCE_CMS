@@ -49,6 +49,31 @@ class NewsImgLinkResolver extends LinkResolver
     }
 
     /** The post's page, section and title — for the link dialog (see LinkResolver). */
+
+    /** Active, published posts with their last-changed time — one query for the sitemap. */
+    public function sitemapItems(int $sectionId, int $pageId): array
+    {
+        global $database;
+        $now  = time();
+        $rows = $database->fetchAll(
+            'SELECT `title`, `link`, `posted_when`, `published_when`
+               FROM `{TP}mod_news_img_posts`
+              WHERE `section_id` = ? AND `active` = 1
+                AND (`published_when`  = 0 OR `published_when`  <= ?)
+                AND (`published_until` = 0 OR `published_until` >= ?)
+              ORDER BY `posted_when` DESC',
+            [$sectionId, $now, $now]
+        );
+        $items = [];
+        foreach ($rows as $row) {
+            $url = $row['link'] !== '' ? page_link((string) $row['link']) : '';
+            if ($url !== '') {
+                $items[] = ['label' => (string) $row['title'], 'url' => $url, 'slug' => (string) $row['link'], 'lastmod' => (int) $row['posted_when']];
+            }
+        }
+        return $items;
+    }
+
     public function itemLocation(int $itemId): ?array
     {
         global $database;

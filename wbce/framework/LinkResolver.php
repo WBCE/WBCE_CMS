@@ -169,6 +169,31 @@ class LinkResolver
     }
 
     /**
+     * Everything this module lists below one section of a page, for a sitemap:
+     * what a visitor can open, with its address and — when the module knows
+     * it — the time it last changed.
+     *
+     * The default builds the list from linkItems() and resolve(), so a module
+     * that already has a link picker needs nothing more. A module overrides it
+     * when it can do better in one query (lastmod, publication window).
+     *
+     * @return array<int, array{label: string, url: string, lastmod: int}>
+     */
+    public function sitemapItems(int $sectionId, int $pageId): array
+    {
+        $out = [];
+        foreach ($this->linkItems($sectionId, $pageId) as $item) {
+            if (!preg_match('/^\[[a-z0-9_]+:([0-9]+)\]$/i', (string) ($item['value'] ?? ''), $m)) {
+                continue;
+            }
+            $url = $this->resolve((int) $m[1]);
+            if ($url !== null && $url !== '') {
+                $out[] = ['label' => (string) $item['label'], 'url' => $url, 'lastmod' => 0];
+            }
+        }
+        return $out;
+    }
+    /**
      * Where an item lives — the reverse of linkItems(). The token holds only
      * the module and the item id, so without this the link dialog cannot
      * show which page and entry an existing "[keyword:NN]" link points to.
