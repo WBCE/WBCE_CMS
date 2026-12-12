@@ -349,6 +349,19 @@ function get_menu_title(int $page_id): string
 }
 
 /**
+ * @brief   Function to get the page a section sits on
+ *
+ * @param   int $section_id
+ * @return  int  The page ID, 0 if there is no such section
+ */
+function get_sections_page_id(int $section_id): int
+{
+    return (int) $GLOBALS['database']->fetchValue(
+        'SELECT `page_id` FROM `{TP}sections` WHERE `section_id` = ?',
+        [$section_id]
+    );
+}
+/**
  * @brief   Function to get all parent page titles
  *
  * @param   int $iParentID
