@@ -658,6 +658,19 @@
     margin-left: -4px;
     user-select: none;
 }
+
+/* Long titles in a tree: the connector stays at the left and the text wraps
+   beside it (hanging indent) instead of running back under the connector. */
+.ws-opts .ws-opt .ws-opt-ttl:has(> .ws-tree-svg) {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    line-height: 1.25;   /* tight lines when a long title wraps */
+    padding: 3px 0;
+}
+.ws-opts .ws-opt .ws-opt-ttl:has(> .ws-tree-svg) > .ws-tree-svg {
+    flex: 0 0 auto;
+}
 /* Depth dots in the closed/selected state */
 .tree-level-dots {
     color: var(--ws-tree-color);
