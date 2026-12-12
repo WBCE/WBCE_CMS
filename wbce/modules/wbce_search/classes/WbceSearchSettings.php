@@ -88,6 +88,11 @@ class WbceSearchSettings
         'layout_search'   => '',
         'layout_tagcloud' => '',
         'stylesheet'      => 'default',
+        // "Use the template's file automatically" per target (search | tagcloud | css), on by default:
+        // while ticked and the template ships the file, it is the one in use.
+        'auto_template_search'   => 1,
+        'auto_template_tagcloud' => 1,
+        'auto_template_css'      => 1,
     ];
 
     /** All schema settings, cast/clamped, default where missing. */
