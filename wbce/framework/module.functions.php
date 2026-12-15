@@ -44,6 +44,27 @@ if (!function_exists('mod_file_exists')) {
     }
 }
 
+// real path of a file inside the module folder $mod_dir, or false. $mod_dir must
+// be the module of the section being edited ($section_module), a plain
+// directory name, and the file must really sit inside that folder.
+if (!function_exists('module_file_realpath')) {
+    function module_file_realpath($mod_dir, $mod_file, $section_module)
+    {
+        if (!is_string($mod_dir) || !is_string($mod_file) || !preg_match('/^[A-Za-z0-9_\-]+$/', $mod_dir)
+            || strcasecmp($mod_dir, (string) $section_module) !== 0) {
+            return false;
+        }
+        $base = realpath(WB_PATH . '/modules/' . $mod_dir);
+        $file = realpath(WB_PATH . '/modules/' . $mod_dir . '/' . $mod_file);
+        if ($base === false || $file === false) {
+            return false;
+        }
+        $base = rtrim(str_replace('\\', '/', $base), '/') . '/';
+        $file = str_replace('\\', '/', $file);
+        return (strpos($file, $base) === 0 && is_file($file)) ? $file : false;
+    }
+}
+
 // this function displays the "Edit CSS" button in modify.php
 if (!function_exists('edit_module_css')) {
     function edit_module_css($mod_dir)
