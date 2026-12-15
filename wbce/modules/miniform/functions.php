@@ -277,9 +277,6 @@ class mform {
 
 
 	function mail($fromaddress, $toaddress, $subject, $message, $fromname='', $replyto = '') {
-		if (!class_exists('wbmailer')){
-			require_once(WB_PATH."/framework/class.wbmailer.php");
-		}
 		$toArray = explode(',',$toaddress);
 
 		$myMail = new wbmailer();
