@@ -664,6 +664,15 @@ log_info($MENU['LANGUAGES'].':'. $langOk);
 // =============================================================================
 log_sep($TXT['log_finalizing'] ?? 'Finalizing installation');
 
+// media/: uploaded SVG/HTML/XML must not run script when opened directly
+if (function_exists('protectMediaDirectory')) {
+    if (protectMediaDirectory()) {
+        log_ok('media/.htaccess in place');
+    } else {
+        log_warn('media/.htaccess could not be written — on nginx add the headers from the docs');
+    }
+}
+
 // var/ (database, logs, backups) must not be web-accessible; the .htaccess
 // ships with the core, but FTP uploads often drop dotfiles
 if (function_exists('protectVarDirectory')) {

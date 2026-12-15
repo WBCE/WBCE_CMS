@@ -743,6 +743,54 @@ function protectVarDirectory(?string $sDir = null): bool
 }
 
 /**
+ * Content of the block protectMediaDirectory() keeps in media/.htaccess.
+ *
+ * Uploaded SVG/HTML/XML files execute script in the site's origin when they
+ * are opened directly, i.e. with the rights of the logged-in administrator.
+ * The CSP "sandbox" gives such a document a unique origin and blocks its
+ * script; SVGs embedded as <img> are unaffected.
+ */
+function mediaHtaccessBlock(): string
+{
+    return "# BEGIN WBCE media protection\n"
+        . "# Active content in uploads must not run script when opened directly.\n"
+        . "# Do not remove; protectMediaDirectory() in framework/functions.php\n"
+        . "# maintains this block. nginx ignores .htaccess: add the same headers\n"
+        . "# to the location serving /media/ (see docs).\n"
+        . "<IfModule mod_headers.c>\n"
+        . "    Header always set X-Content-Type-Options \"nosniff\"\n"
+        . "    <FilesMatch \"(?i)\\.(svg|svgz|xml|xsl|xslt|html?|xhtml|xht|shtml)$\">\n"
+        . "        Header always set Content-Security-Policy \"default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; font-src 'self' data:; sandbox\"\n"
+        . "    </FilesMatch>\n"
+        . "</IfModule>\n"
+        . "# END WBCE media protection\n";
+}
+
+/**
+ * Make sure media/.htaccess carries the protection block from
+ * mediaHtaccessBlock(). A missing file is created; an existing one (local
+ * rules, other tools) keeps its content and gets the block appended once.
+ *
+ * @param  string|null $sDir  the directory to protect; default WB_PATH/media
+ * @return bool true if the block is in place afterwards
+ */
+function protectMediaDirectory(?string $sDir = null): bool
+{
+    $sDir ??= WB_PATH . (defined('MEDIA_DIRECTORY') ? MEDIA_DIRECTORY : '/media');
+    if (!is_dir($sDir)) {
+        return false;
+    }
+    $sFile    = $sDir . '/.htaccess';
+    $sCurrent = is_file($sFile) ? (string) @file_get_contents($sFile) : '';
+    if (strpos($sCurrent, '# BEGIN WBCE media protection') !== false) {
+        return true;
+    }
+    $sNew = $sCurrent === '' ? '' : rtrim($sCurrent) . "\n\n";
+    $sNew .= mediaHtaccessBlock();
+    return @file_put_contents($sFile, $sNew) !== false;
+}
+
+/**
  * sha1 (of the content with LF line endings) of every earlier shipped version
  * of the files protectVarDirectory() maintains. A file matching one of them
  * was never edited locally and is brought up to date.

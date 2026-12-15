@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS `{TP}groups` (
   PRIMARY KEY (`group_id`)
 ){TABLE_ENGINE};
 --
--- `pages`
+-- `pages` 
 CREATE TABLE IF NOT EXISTS `{TP}pages` (
   `page_id`           INT          NOT NULL AUTO_INCREMENT,
   `parent`            INT          NOT NULL DEFAULT 0,

@@ -554,7 +554,11 @@ Settings::set('er_level',                    'E3');
 // conditional insert-only set — on upgrades this key already exists, so
 // Settings::set(..., false) would silently no-op and never add newly
 // required entries (e.g. "tpl", closing an elFinder upload bypass).
-$requiredUploadBlocklist = ['ph.*?', 'cgi', 'pl', 'pm', 'exe', 'com', 'bat', 'pif', 'cmd', 'src', 'asp', 'aspx', 'js', 'lnk', 'inc', 'tpl'];
+// html/xml-type files run script in the site's origin when opened directly
+// (stored XSS against an administrator). svg/svgz stay allowed on purpose;
+// media/.htaccess (protectMediaDirectory()) neutralises script in them.
+$requiredUploadBlocklist = ['ph.*?', 'cgi', 'pl', 'pm', 'exe', 'com', 'bat', 'pif', 'cmd', 'src', 'asp', 'aspx', 'js', 'lnk', 'inc', 'tpl',
+                            'html', 'htm', 'xhtml', 'xht', 'shtml', 'xml', 'xsl', 'xslt'];
 $currentUploadBlocklist  = array_filter(array_map('trim', explode(',', (string) Settings::get('rename_files_on_upload', ''))));
 $mergedUploadBlocklist   = array_unique(array_merge($currentUploadBlocklist, $requiredUploadBlocklist));
 Settings::set('rename_files_on_upload', implode(',', $mergedUploadBlocklist));
@@ -914,6 +918,15 @@ if (function_exists('rebuildFolderProtectFile')) {
     if (is_dir($postsPath)) {
         $n = count(rebuildFolderProtectFile($postsPath));
         log_ok("Protect files rebuilt in pages/posts/ ($n files)");
+    }
+}
+
+// media/: uploaded SVG/HTML/XML must not run script when opened directly
+if (function_exists('protectMediaDirectory')) {
+    if (protectMediaDirectory()) {
+        log_ok('media/.htaccess in place');
+    } else {
+        log_warn('media/.htaccess could not be written — on nginx add the headers from the docs');
     }
 }
 
