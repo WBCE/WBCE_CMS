@@ -58,7 +58,7 @@ function renderPageTree($pages, $level = 1, $levelLimit = 999)
             '{modifyPageURL}' => '../pages/modify.php?page_id=' . $page['page_id'],
             '{frontendViewURL}' => $admin->page_link($page['link']),
             '{modifySettingsURL}' => '../pages/settings.php?page_id=' . $page['page_id'],
-            '{restoreURL}' => '../pages/restore.php?page_id=' . $page['page_id'],
+            '{restoreURL}' => '../pages/restore.php?page_id=' . $page['page_id'] . '&amp;trashkey=' . $admin->pagesTrashKey(),
         );
 
         ob_start(); ?>

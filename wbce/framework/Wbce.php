@@ -313,6 +313,19 @@ class Wbce extends SecureForm
     }
 
     /**
+     * Key for the trash actions of the page tree (admin/pages/restore.php,
+     * empty_trash.php). Same idea as pagesMoveKey(): one key per request for
+     * every link of a page, redeemed in peek mode, bound to the session, so
+     * a link from a foreign site can neither restore pages nor empty the
+     * trash.
+     */
+    public function pagesTrashKey(): string
+    {
+        static $sKey = null;
+        return $sKey ??= $this->getIDKEY('pages_trash', 'pages_trash');
+    }
+
+    /**
      * Check if the current user has admin rights for a page based on
      * the raw admin_groups / admin_users values from {TP}pages.
      *

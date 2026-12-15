@@ -139,7 +139,7 @@ function draw_pagetree($pages_list)
             '{modifyPageURL}' => '../pages/modify.php?page_id=' . $p['page_id'],
             '{frontendViewURL}' => $admin->page_link($p['link']),
             '{modifySettingsURL}' => '../pages/settings.php?page_id=' . $p['page_id'],
-            '{restoreURL}' => '../pages/restore.php?page_id=' . $p['page_id'],
+            '{restoreURL}' => '../pages/restore.php?page_id=' . $p['page_id'] . '&amp;trashkey=' . $admin->pagesTrashKey(),
             '{THEME_ICONS}' => THEME_URL . '/images', // move_up/_down
             '{padding_left}' => 'padding-left: ' . (($p['level'] > 0) ? $p['level'] * 28 : '5') . 'px;',
             '{padpix}' => 400 - (($p['level'] > 0) ? $p['level'] * 28 : '5')

@@ -62,6 +62,9 @@ function exportPageTreeToTwig()
         $oTwig->addGlobal('USE_MENU_TITLE', USE_MENU_TITLE);
     }
 
+    // key of the restore links (admin/pages/restore.php refuses links without it)
+    $oTwig->addGlobal('TRASH_KEY', $admin->pagesTrashKey());
+
     $oTemplate = $oTwig->load("pageTree.twig");
 
     $oTemplate->display([

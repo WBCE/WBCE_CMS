@@ -24,6 +24,14 @@ $admin   = new Admin('Pages', 'pages_delete', false);
 $alerts  = new Alerts();
 $backUrl = ADMIN_URL . '/pages/index.php';
 
+// CSRF: the restore links carry Wbce::pagesTrashKey(); a link without it
+// (e.g. from a foreign site, which the browser sends with the admin's
+// session) is refused
+if ($admin->checkIDKEY('trashkey', false, 'GET', true, 'pages_trash') !== 'pages_trash') {
+    $admin->print_header();
+    $admin->print_error($MESSAGE['GENERIC_SECURITY_ACCESS'], $backUrl);
+}
+
 
 // Get Page Data from Database
 $resPage = $database->query("SELECT * FROM `{TP}pages` WHERE `page_id` = ?", [$page_id]);
