@@ -1048,6 +1048,37 @@ foreach (glob(WB_PATH . '/languages/??.php') ?: [] as $file) {
 }
 log_ok($MENU['LANGUAGES'] . ": $langOk reloaded");
 
+// ── CodeVet: PHP stored before the check existed ─────────────────────────────
+// Droplets and inline Outputfilter code are vetted when saved, but what was
+// already in the database (update from 1.6, restored backup) never was.
+// Reports only: nothing is deactivated. Details: Errorlogger -> CodeVet tab.
+try {
+    $cvScan = CodeVet::scanStored();
+    CodeVet::logStored($cvScan);
+    $cvMax  = 25;
+    foreach (array_slice($cvScan['problems'], 0, $cvMax) as $p) {
+        $f = $p['findings'][0];
+        log_warn(
+            ($p['type'] === 'droplet' ? 'Droplet' : 'Output filter') . ' "' . $p['name'] . '"'
+            . ($p['active'] ? '' : ' (inactive)') . ' fails CodeVet: ' . $f->message
+            . ($f->line > 0 ? ' (line ' . $f->line . ')' : '')
+            . (count($p['findings']) > 1 ? ' +' . (count($p['findings']) - 1) . ' more' : '')
+        );
+    }
+    if (count($cvScan['problems']) > $cvMax) {
+        log_warn('… and ' . (count($cvScan['problems']) - $cvMax) . ' more');
+    }
+    $cvText = 'CodeVet: ' . $cvScan['checked']['droplet'] . ' Droplets and '
+            . $cvScan['checked']['outputfilter'] . ' output filters checked';
+    if ($cvScan['problems'] === []) {
+        log_ok($cvText . ', all passed');
+    } else {
+        log_warn($cvText . ', ' . count($cvScan['problems']) . ' with findings (still active, review them: Admin tools -> Errorlogger -> CodeVet)');
+    }
+} catch (\Throwable $e) {
+    log_warn('CodeVet check of stored Droplets/filters skipped: ' . $e->getMessage());
+}
+
 // ── Session lock files left in the system temp dir ────────────────────────────
 // 1.7.0 before 2026-11-28 created one wbce_session_*.lock per session there
 // and never deleted it; they now live in var/session_locks/ and gc() cleans

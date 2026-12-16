@@ -347,6 +347,88 @@ final class CodeVet
         return $findings;
     }
 
+    // ── Stored code (Droplets, Outputfilters) ────────────────────────────────
+
+    /**
+     * Checks the PHP already stored in the database: Droplets and the inline
+     * code of Outputfilters. The save handlers vet code when it is written,
+     * but code saved before CodeVet existed (an update from 1.6, a restored
+     * backup, a direct SQL import) never passed through them.
+     *
+     * Reports only; nothing is deactivated or changed. The code is prepared
+     * exactly as the save handlers do (open/close tags stripped).
+     *
+     * @return array{checked: array{droplet:int, outputfilter:int}, problems: list<array{type:string, id:int, name:string, active:bool, severity:string, findings:CodeVetFinding[]}>}
+     */
+    public static function scanStored(): array
+    {
+        $result = ['checked' => ['droplet' => 0, 'outputfilter' => 0], 'problems' => []];
+        $db     = $GLOBALS['database'] ?? null;
+        if (!is_object($db)) {
+            return $result;
+        }
+
+        $sources = [
+            'droplet'      => ['SELECT `id`, `name`, `code` AS `src`, `active` FROM `{TP}mod_droplets`', CodeVetProfile::Droplet],
+            // userfunc filters carry their PHP inline; plugin filters live in files (vetted as add-on ZIP)
+            'outputfilter' => ["SELECT `id`, `name`, `func` AS `src`, `active` FROM `{TP}mod_outputfilter_dashboard` WHERE `func` <> ''", CodeVetProfile::Outputfilter],
+        ];
+
+        foreach ($sources as $type => [$sql, $profile]) {
+            try {
+                $rows = $db->fetchAll($sql);
+            } catch (\Throwable) {
+                continue;          // module not installed
+            }
+            if (!is_array($rows) || $db->hasError()) {
+                continue;
+            }
+            foreach ($rows as $row) {
+                $code = str_replace(['<?php', '?>', '<?'], '', (string) $row['src']);
+                if (trim($code) === '') {
+                    continue;
+                }
+                $result['checked'][$type]++;
+
+                $line     = -1;
+                $syntax   = self::checkSyntax($code, $line);
+                $findings = $syntax !== null
+                    ? [new CodeVetFinding('syntax', $syntax, (int) $line)]
+                    : self::scan($code, $profile);
+                if ($findings === []) {
+                    continue;
+                }
+                $result['problems'][] = [
+                    'type'     => $type,
+                    'id'       => (int) $row['id'],
+                    'name'     => (string) $row['name'],
+                    'active'   => (int) $row['active'] === 1,
+                    'severity' => self::hasBlocking($findings) ? 'block' : 'warn',
+                    'findings' => $findings,
+                ];
+            }
+        }
+        return $result;
+    }
+
+    /**
+     * Writes the problems found by scanStored() to the audit log, one line
+     * per Droplet / Outputfilter (shown in the Errorlogger's CodeVet tab).
+     *
+     * @param array{problems: list<array<string,mixed>>} $scan
+     */
+    public static function logStored(array $scan): void
+    {
+        foreach ($scan['problems'] as $p) {
+            self::logEvent(
+                $p['severity'] === 'warn' ? 'stored_scan_warned' : 'stored_scan_blocked',
+                $p['type'] === 'droplet' ? CodeVetProfile::Droplet : CodeVetProfile::Outputfilter,
+                $p['findings'],
+                [$p['type'] === 'droplet' ? 'droplet_id' : 'filter_id' => $p['id']]
+            );
+        }
+    }
+
     // ── Audit log ────────────────────────────────────────────────────────────
 
     /**

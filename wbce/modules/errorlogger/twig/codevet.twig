@@ -9,6 +9,9 @@
     <a class="button el-refresh" href="{{ BASE }}&tab=codevet{{ CV_WITH_ALL ? '&cv_all=1' : '' }}">
         <i class="fa fa-refresh"></i> {{ L_('TXT:RELOAD') }}
     </a>
+    <a class="button" href="{{ BASE }}&tab=codevet&cv_scan={{ CV_SCAN_KEY|url_encode }}">
+        <i class="fa fa-search"></i> {{ L_('TXT:CV_SCAN') }}
+    </a>
     <a class="button el-danger"
        href="javascript:confirm_link('{{ L_('TXT:CV_ARCHIVE_CONFIRM') }}','{{ BASE }}&tab=codevet&cv_archive=1');">
         <i class="fa fa-archive"></i> {{ L_('TXT:CV_ARCHIVE') }}
@@ -73,7 +76,7 @@
                     <span class="el-ago" data-ts="{{ row.unix }}">{{ row.ts[:16]|replace({'T': ' '})|e }}</span>
                     {% if row.exact %}<time datetime="{{ row.ts|e }}">{{ row.exact|e }}</time>{% endif %}
                 </td>
-                <td><span class="cv-action">{{ L_('TXT:CV_ACT_' ~ row.profile|upper) }}</span></td>
+                <td><span class="cv-action">{{ L_('TXT:CV_ACT_' ~ (row.stored ? 'STORED' : row.profile|upper)) }}</span></td>
                 <td class="cv-c-findings">
                     {% for f in row.findings %}
                         {% if loop.index == 4 %}<span class="cv-hidden-findings">{% endif %}
