@@ -402,6 +402,9 @@ class Accounts extends Frontend
                 : (is_readable($filePath) ? $filePath : '');
             if ($fileToRead !== '') {
                 $result = file_get_contents($fileToRead, true) ?: '';
+                // The template files open with a PHP direct-access guard. They are
+                // read, not included, so that line would end up in the mail body.
+                $result = preg_replace('/^\s*<\?php.*?\?>\R?/s', '', $result) ?? $result;
             }
         }
         if ($tag !== 'body') {
