@@ -107,6 +107,69 @@ class NewsImgLinkResolver extends LinkResolver
         return defined('POST_ID') ? (int) POST_ID : null;
     }
 
+    /**
+     * What a post says about itself, for the meta tags of its detail page
+     * when nobody has written any (see LinkResolver::itemMeta()).
+     *
+     * The description comes from the teaser, and from the start of the long
+     * text when there is no teaser — a post whose author wrote straight into
+     * the body is the normal case here, and the alternative is no description
+     * at all. Both as plain text: these are WYSIWYG fields, and the content
+     * also carries {SYSVAR:…} placeholders that mean nothing in a meta tag.
+     *
+     * Nothing is stored. A value an editor saved in the post's SEO mask wins
+     * over everything here.
+     */
+    public function itemMeta(int $itemId): array
+    {
+        global $database;
+
+        $post = $database->fetchRow(
+            'SELECT `title`, `image`, `content_short`, `content_long`,
+                    `published_when`, `published_until`, `posted_when`
+               FROM `{TP}mod_news_img_posts` WHERE `post_id` = ?',
+            [$itemId]
+        );
+        if (!$post) {
+            return [];
+        }
+
+        $text = static function (string $html): string {
+            // The placeholders first: str_replace on the rendered text would
+            // leave "MEDIA_REL" standing in the middle of a sentence.
+            $html = (string) preg_replace('~\{SYSVAR:[A-Z_]+\}~', '', $html);
+            return trim((string) preg_replace('/\s+/u', ' ', strip_tags($html)));
+        };
+
+        $description = $text((string) $post['content_short']);
+        if ($description === '') {
+            $description = $text((string) $post['content_long']);
+        }
+        // Cut on a word, not mid-word. The upcoming AdminTool MetaManager shortens for the
+        // preview as well, but a fallback that arrives already sane keeps the
+        // two from disagreeing about where the sentence ended.
+        if (mb_strlen($description, 'UTF-8') > 320) {
+            $cut = mb_substr($description, 0, 320, 'UTF-8');
+            $sp  = mb_strrpos($cut, ' ', 0, 'UTF-8');
+            $description = rtrim($sp !== false ? mb_substr($cut, 0, $sp, 'UTF-8') : $cut, " ,;:-");
+        }
+
+        $img = (string) $post['image'];
+        $end = (int) $post['published_until'];
+
+        return [
+            'title'       => (string) $post['title'],
+            'description' => $description,
+            'image'       => $img !== '' ? WB_URL . MEDIA_DIRECTORY . '/.news_img/' . $img : '',
+            'published'   => ((int) $post['published_when']) > 0 ? date('c', (int) $post['published_when']) : '',
+            'modified'    => ((int) $post['posted_when']) > 0 ? date('c', (int) $post['posted_when']) : '',
+            // An expired post is still served: `published_until` only becomes
+            // `active = 0` when a post is SAVED, so one whose end date passed
+            // since then stays reachable — and should not be indexed.
+            'noindex'     => $end > 0 && $end < time(),
+        ];
+    }
+
     /** The post's own form in the backend (modify_post.php). */
     public function backendEditUrl(int $itemId): ?string
     {

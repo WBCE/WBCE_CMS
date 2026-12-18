@@ -234,4 +234,33 @@ class LinkResolver
     {
         return null;
     }
+
+    /**
+     * What one item says about ITSELF — the fallback for meta tags on its
+     * detail page when nobody has written any.
+     *
+     * This answers a question only the module can: a post's title, its
+     * teaser, its lead image, when it was published. The upcoming AdminTool MetaManager uses
+     * it for the subject's <title>, description, og:image and article dates
+     * on a detail page, where the head would otherwise still carry the LIST
+     * page's values — the list's title on every post of the list, which
+     * looks deliberate and is wrong on all of them.
+     *
+     * NOTHING here is ever stored. These are fallbacks, resolved per request
+     * and beaten by any value an editor saved: a copy in the database would
+     * be stale the moment the item is edited, and it would make every item
+     * look as though someone had written its meta data by hand.
+     *
+     * Return only what the item really offers; leave a key out rather than
+     * returning an empty string, and never hand back a value borrowed from
+     * the container page. `description` must be plain text — strip the markup
+     * of a WYSIWYG field, because a description carrying tags is worse than
+     * none. `image` is an absolute URL, the dates ISO 8601 (date('c')).
+     *
+     * @return array{title?: string, description?: string, image?: string, image_alt?: string, published?: string, modified?: string, noindex?: bool}
+     */
+    public function itemMeta(int $itemId): array
+    {
+        return [];
+    }
 }
