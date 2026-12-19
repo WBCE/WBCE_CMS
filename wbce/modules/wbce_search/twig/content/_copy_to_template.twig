@@ -1,0 +1,10 @@
+{#
+    wbce_search/twig/content/_copy_to_template.twig — the "Copy to template" icon button of a layout/stylesheet row.
+    form: id of the hidden form (op layout_to_template), from: 'custom' | 'default',
+    tt: ['file', 'exists'] of the file it writes; [] = no usable template → no button.
+#}
+{% if tt.file is defined %}
+<button type="submit" class="wss-act-icon" form="{{ form }}" name="from" value="{{ from }}"
+        {% if tt.exists %}data-confirm="{{ L_('SEARCH:CONFIRM_TEMPLATE_OVERWRITE')|format(tt.file)|e('html_attr') }}"{% endif %}
+        title="{{ L_('SEARCH:BTN_COPY_TO_TEMPLATE_TITLE')|e('html_attr') }}" aria-label="{{ L_('SEARCH:BTN_COPY_TO_TEMPLATE')|e('html_attr') }}"><i class="fa fa-clone" aria-hidden="true"></i></button>
+{% endif %}

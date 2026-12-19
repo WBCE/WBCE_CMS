@@ -1,5 +1,33 @@
 # CHANGELOG — wbce_search
 
+## 0.6.3 (2026-12-12) — Christian M. Stefan
+
+### Added
+- Layout tab: "Copy to template" (clone icon) on the own copy and on the shipped
+  file of the search page, the tag cloud and the stylesheet. It writes
+  `search.htt`, `tagcloud.htt` or `search.css` into
+  `templates/<search template>/modules/wbce_search/` (folder created, existing
+  file overwritten after a confirm). New op `layout_to_template`,
+  `WbceSearchLayouts::copyToTemplate()`.
+- Checkbox per group (search page, tag cloud, stylesheet): "Use the template's file
+  automatically if it ships a `search.htt` / `tagcloud.htt` / `search.css`". While
+  ticked and the file exists it is the one in use and the group's radios are
+  disabled (server side too: picking is refused). On by default; settings
+  `auto_template_search`, `auto_template_tagcloud`, `auto_template_css`;
+  op `layout_auto`.
+- The template's own files (`search.htt`, `tagcloud.htt`, any `.css` in
+  `modules/wbce_search/`) are edited in place: the pencil opens that file
+  (`?edit=<layout>&src=template`). `WbceSearchLayouts::editablePath()`.
+
+### Changed
+- A template's files live in `templates/<tpl>/modules/wbce_search/` (as for the
+  other modules). The old folder `templates/<tpl>/search/` is no longer read:
+  move `search.htt`, `tagcloud.htt` and any `.css` over.
+- Duplicating ("Edit" on the shipped file, "Copy to template") and saving in the
+  editor no longer switch the file in use; only the radio does.
+  `writeCustom()` became `write(target, source, content)`.
+- The action column of the file lists is wider (three icons).
+
 ## 0.6.2 (2026-11-27) — Christian M. Stefan
 
 ### Added

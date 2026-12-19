@@ -37,13 +37,12 @@ $_action = ($_action != 'save' ? 'edit' : 'save');
 $mod_dir = (isset($_POST['mod_dir']) ? $_POST['mod_dir'] : '');
 $_edit_file = (isset($_POST['edit_file']) ? $_POST['edit_file'] : '');
 
-//check if given mod_dir + edit_file is valid path/file
-$_realpath = realpath(WB_PATH . '/modules/' . $mod_dir . '/' . $_edit_file);
-if ($_realpath) {
-    // realpath is a valid path, now test if it's inside WB_PATH
-    $_realpath = str_replace('\\', '/', $_realpath);
-    $_fileValid = (strpos($_realpath, (str_replace('\\', '/', WB_PATH))) !== false);
-}
+// mod_dir must be the module of THIS section (admin.php has checked that the
+// section belongs to the page and that the user may use its module). Before,
+// any directory below WB_PATH holding a frontend.css/backend.css was accepted,
+// i.e. the CSS of other modules and templates could be overwritten.
+$_realpath  = module_file_realpath($mod_dir, $_edit_file, (string) ($section['module'] ?? ''));
+$_fileValid = ($_realpath !== false);
 
 // check if all needed args are valid
 if (!$page_id || !$section_id || !$_realpath || !$_fileValid) {

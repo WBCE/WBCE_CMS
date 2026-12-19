@@ -1,0 +1,20 @@
+{#
+    wbce_search/twig/content/_auto_template.twig — the "use the template's file automatically" checkbox of a group.
+    form: id of the hidden form (op layout_auto), id: checkbox id, target: search | tagcloud | css,
+    on: ticked, locked: ticked and the template ships the file (the radios above are disabled),
+    tt: ['file', 'exists'] of the template file; [] = no usable template → nothing shown.
+    The checkbox submits at once; unticked sends nothing (= off).
+#}
+{% if tt.file is defined %}
+<div class="wss-auto">
+    <label for="{{ id }}">
+        <input type="checkbox" name="auto" value="1" id="{{ id }}" form="{{ form }}" data-wss-autosubmit{% if on %} checked{% endif %}>
+        <span>{{ L_('SEARCH:AUTO_TEMPLATE_' ~ target|upper)|e }} <code>{{ tt.file|e }}</code></span>
+    </label>
+    {% if locked %}<span class="wss-auto-note"><i class="fa fa-lock" aria-hidden="true"></i> {{ L_('SEARCH:AUTO_TEMPLATE_LOCKED') }}</span>
+    {% elseif on %}<span class="wss-auto-note">{{ L_('SEARCH:AUTO_TEMPLATE_WAITING') }}</span>{% endif %}
+</div>
+<form method="post" action="{{ TOOL_URI }}&amp;action=layout" id="{{ form }}" hidden>
+    {{ FTAN }}<input type="hidden" name="op" value="layout_auto"><input type="hidden" name="layout" value="{{ target }}">
+</form>
+{% endif %}

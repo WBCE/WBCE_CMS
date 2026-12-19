@@ -21,3 +21,22 @@
     - Delete if necessary the folder and the file from your webspace using your FTP tool of choice (usually these files are deleted when loggin in the first time)
     - By default, the login to the WBCE backend can be found at yourdomain.com/admin
     - Have fun
+
+## nginx and other servers without .htaccess support
+
+Apache reads `media/.htaccess`; nginx does not. SVG uploads are allowed, but
+an SVG opened directly in the browser can run script with the rights of the
+logged-in user. On nginx add this to the server block so such files are served
+inert (images embedded with `<img>` keep working):
+
+```nginx
+location ^~ /media/ {
+    add_header X-Content-Type-Options "nosniff" always;
+    location ~* \.(svg|svgz|xml|xsl|xslt|html?|xhtml|xht|shtml)$ {
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Content-Security-Policy "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; font-src 'self' data:; sandbox" always;
+    }
+}
+```
+
+The same applies to `var/`

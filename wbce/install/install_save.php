@@ -26,6 +26,17 @@ if (!defined('SESSION_STARTED')) {
     session_start();
     define('SESSION_STARTED', true);
 }
+// Installed already? install/index.php empties config.php and sets
+// $_SESSION['config_rename'] for the session that runs the installer; a
+// config.php with content and no such session means a finished installation,
+// and a direct request to this script must not overwrite it (or its database).
+$_installedConfig = dirname(__DIR__) . '/config.php';
+if (empty($_SESSION['config_rename']) && is_file($_installedConfig) && filesize($_installedConfig) > 128) {
+    http_response_code(403);
+    exit('WBCE is already installed. Remove the install/ folder.');
+}
+unset($_installedConfig);
+
 $_SESSION['ERROR_FIELD'] = [];
 $_SESSION['message']     = [];
 
@@ -663,6 +674,15 @@ log_info($MENU['LANGUAGES'].':'. $langOk);
 // 8. FINALIZE
 // =============================================================================
 log_sep($TXT['log_finalizing'] ?? 'Finalizing installation');
+
+// media/: uploaded SVG/HTML/XML must not run script when opened directly
+if (function_exists('protectMediaDirectory')) {
+    if (protectMediaDirectory()) {
+        log_ok('media/.htaccess in place');
+    } else {
+        log_warn('media/.htaccess could not be written — on nginx add the headers from the docs');
+    }
+}
 
 // var/ (database, logs, backups) must not be web-accessible; the .htaccess
 // ships with the core, but FTP uploads often drop dotfiles

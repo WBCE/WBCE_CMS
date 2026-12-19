@@ -1,0 +1,12 @@
+# BEGIN WBCE media protection
+# Active content in uploads must not run script when opened directly.
+# Do not remove; protectMediaDirectory() in framework/functions.php
+# maintains this block. nginx ignores .htaccess: add the same headers
+# to the location serving /media/ (see docs).
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    <FilesMatch "(?i)\.(svg|svgz|xml|xsl|xslt|html?|xhtml|xht|shtml)$">
+        Header always set Content-Security-Policy "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; font-src 'self' data:; sandbox"
+    </FilesMatch>
+</IfModule>
+# END WBCE media protection

@@ -135,7 +135,12 @@ class Mailer extends PHPMailer
         $oMailer->set('Timeout', 15);
         $oMailer->getSMTPInstance()->Timelimit = 15;
         $oMailer->set('CharSet', defined('DEFAULT_CHARSET') ? DEFAULT_CHARSET : 'utf-8');
-        $oMailer->SetLanguage((defined("LANGUAGE") ? strtolower(LANGUAGE) : 'en'), "language");
+        // PHPMailer's own language files are named by ISO code: WBCE's GR is
+        // 'el' there ('no' is an alias of 'nb' inside PHPMailer). The path must be
+        // absolute with a trailing slash - the former relative "language" never
+        // matched a file, so every message stayed English.
+        $sLang = defined('LANGUAGE') ? strtolower(LANGUAGE) : 'en';
+        $oMailer->SetLanguage($sLang === 'gr' ? 'el' : $sLang, INCLUDE_PATH . '/PHPMailer/language/');
         $oMailer->IsHTML();   // Sets message type to HTML or plain.
     }
 

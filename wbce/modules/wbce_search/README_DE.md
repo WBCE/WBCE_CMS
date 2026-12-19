@@ -134,8 +134,12 @@ Drei Karten: **Suchergebnisseite**, **Tag-Cloud**, **Stylesheet**. Für
 jede wählen Sie, welche Datei verwendet wird:
 
 - Ihre eigene Kopie (`layouts/<name>_custom.htt`, `layouts/fe_search_custom.css`)
-- die Datei des Such-Templates (`templates/<template>/search/…`, nur lesbar)
+- die Datei des Such-Templates (`templates/<template>/modules/wbce_search/search.htt`, `tagcloud.htt`, `search.css`; direkt bearbeitbar)
 - die mitgelieferte Vorgabe (nur lesbar)
+
+„In das Template kopieren“ (das Klon-Symbol bei der eigenen Kopie und bei der mitgelieferten Datei) schreibt diese Datei als `search.htt`, `tagcloud.htt` oder `search.css` nach `templates/<template>/modules/wbce_search/` — der Ordner wird angelegt, eine vorhandene Datei nach einer Rückfrage überschrieben. Das Kopieren ändert nichts daran, welche Datei verwendet wird; das entscheidet nur das Radio. Das Template bringt dann Markup und Styles selbst mit; der Ordner muss beschreibbar sein.
+
+Jede Gruppe hat eine Checkbox *Datei des Templates automatisch verwenden, wenn es eine `search.htt` / `tagcloud.htt` / `search.css` mitbringt*. Solange sie angehakt ist und das Template die Datei mitbringt, gilt diese als aktiv und die Radios der Gruppe sind gesperrt; mit entferntem Haken lässt sich wieder eine andere Datei wählen. Angehakt ohne solche Datei ändert sich nichts. Standardmäßig an.
 
 „Bearbeiten“ auf einer nur lesbaren Datei kopiert sie zuerst in Ihre eigene
 Kopie. Die Layouts verwenden die LayoutParser-Syntax (`[KEY]`, `{foreach}`,
@@ -212,7 +216,7 @@ Für jedes andere Modul die Semi-Konfig im Admin-Tool verwenden.
 | `active`    | `true`           | `false` blendet das Droplet aus (unabhängig von der Suchseite) |
 
 Das HTML stammt aus einer Layout-Datei; ein Template kann sie mit einer
-eigenen `search/tagcloud.htt` überschreiben.
+eigenen `modules/wbce_search/tagcloud.htt` überschreiben.
 
 ---
 

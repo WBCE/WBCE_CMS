@@ -320,6 +320,7 @@ class Database
         $sql = $this->prep($sql);
         if ($this->driver === 'sqlite') {
             $sql = $this->translateInsertSet($sql);
+            $sql = preg_replace('/^\s*INSERT\s+IGNORE\s+INTO\b/i', 'INSERT OR IGNORE INTO', $sql);
             $sql = $this->translateLimitedWrite($sql);
             if ($this->isLastInsertIdQuery($sql)) {
                 $this->error = '';
@@ -1300,6 +1301,9 @@ class Database
      */
     private function normalizeSql(string $content): string
     {
+        // MySQL's INSERT IGNORE is INSERT OR IGNORE on SQLite.
+        $content = preg_replace('/\bINSERT\s+IGNORE\s+INTO\b/i', 'INSERT OR IGNORE INTO', $content);
+
         // FIX 1: Strip MySQL-only SET session variable statements (e.g. SET SQL_MODE = ...)
         // SQLite does not understand these and would abort the transaction.
         $content = preg_replace('/\bSET\s+\w+\s*=\s*[^;]+/i', '', $content);

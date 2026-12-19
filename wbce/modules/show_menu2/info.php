@@ -25,7 +25,7 @@
 $module_directory   = 'show_menu2';
 $module_name        = 'show_menu2';
 $module_function    = 'snippet';
-$module_version     = '4.16.1';
+$module_version     = '4.16.3';
 $module_platform    = '1.7.0';
 $module_author      = 'Brodie Thiesfield, WBCE Dev Team';
 $module_license     = 'GNU General Public License v2';
@@ -34,6 +34,23 @@ $module_level       = 'core';
 
 /* LATEST CHANGES (see HISTORY.md for a reconstruction attempt of the CHANGELOG)
  * ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+ *
+ * v. 4.16.3   2026-12-19  Christian M. Stefan
+ *             menu_link entries with an EXTERNAL target now link straight to
+ *             that address by default, as internal targets already did. Since
+ *             4.15.0 this needed the SM2_EXTERNAL_MENULINKS flag, which no
+ *             template sets, so after the removal of SM2_CORRECT_MENU_LINKS
+ *             the menu showed the stub page URL (pages/xyz.php) instead.
+ *             SM2_EXTERNAL_MENULINKS is kept as a harmless no-op. New flag
+ *             SM2_STUB_MENULINKS restores the redirect hop for one call; an
+ *             explicit define('SM2_CORRECT_MENU_LINKS', false) does so
+ *             site-wide.
+ *
+ * v. 4.16.2   2026-12-07  Christian M. Stefan
+ *             The start page's menu entry links to WB_URL with a trailing
+ *             slash. Without it, a site in a subfolder ("…/new") sent every
+ *             click on "Home" through a 301 redirect to "…/new/"; on a site
+ *             at the root of its domain nothing changes.
  *
  * v. 4.16.1   2026-09-06  Christian M. Stefan
  *             Fixed a PHP 8.1+ deprecation notice ("Using null as the key

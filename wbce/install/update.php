@@ -554,7 +554,11 @@ Settings::set('er_level',                    'E3');
 // conditional insert-only set — on upgrades this key already exists, so
 // Settings::set(..., false) would silently no-op and never add newly
 // required entries (e.g. "tpl", closing an elFinder upload bypass).
-$requiredUploadBlocklist = ['ph.*?', 'cgi', 'pl', 'pm', 'exe', 'com', 'bat', 'pif', 'cmd', 'src', 'asp', 'aspx', 'js', 'lnk', 'inc', 'tpl'];
+// html/xml-type files run script in the site's origin when opened directly
+// (stored XSS against an administrator). svg/svgz stay allowed on purpose;
+// media/.htaccess (protectMediaDirectory()) neutralises script in them.
+$requiredUploadBlocklist = ['ph.*?', 'cgi', 'pl', 'pm', 'exe', 'com', 'bat', 'pif', 'cmd', 'src', 'asp', 'aspx', 'js', 'lnk', 'inc', 'tpl',
+                            'html', 'htm', 'xhtml', 'xht', 'shtml', 'xml', 'xsl', 'xslt'];
 $currentUploadBlocklist  = array_filter(array_map('trim', explode(',', (string) Settings::get('rename_files_on_upload', ''))));
 $mergedUploadBlocklist   = array_unique(array_merge($currentUploadBlocklist, $requiredUploadBlocklist));
 Settings::set('rename_files_on_upload', implode(',', $mergedUploadBlocklist));
@@ -688,11 +692,18 @@ foreach (['publ_start', 'publ_end'] as $col) {
 }
 
 // Users table fixes
-foreach ([
-    "ALTER TABLE `{TP}users` CHANGE `login_ip` `login_ip` VARCHAR(50) NOT NULL DEFAULT ''",
+// The column change is MySQL syntax; SQLite has no ALTER … CHANGE and no
+// length limits, so there is nothing to widen there.
+$userFixes = [
     "UPDATE `{TP}users` SET `group_id` = CAST(groups_id AS SIGNED)",
     "UPDATE `{TP}users` SET `group_id` = 1 WHERE FIND_IN_SET('1', groups_id) > '0'",
-] as $usql) {
+];
+if ($database->getDriver() === 'sqlite') {
+    log_info('`{TP}users`.`login_ip` — SQLite: CHANGE COLUMN skipped (no length limits)');
+} else {
+    array_unshift($userFixes, "ALTER TABLE `{TP}users` CHANGE `login_ip` `login_ip` VARCHAR(50) NOT NULL DEFAULT ''");
+}
+foreach ($userFixes as $usql) {
     $database->query($usql);
     if ($database->hasError()) log_warn($database->getError());
 }
@@ -910,6 +921,15 @@ if (function_exists('rebuildFolderProtectFile')) {
     }
 }
 
+// media/: uploaded SVG/HTML/XML must not run script when opened directly
+if (function_exists('protectMediaDirectory')) {
+    if (protectMediaDirectory()) {
+        log_ok('media/.htaccess in place');
+    } else {
+        log_warn('media/.htaccess could not be written — on nginx add the headers from the docs');
+    }
+}
+
 // var/ (database, logs, backups) must not be web-accessible; the .htaccess
 // ships with the core, but FTP uploads often drop dotfiles
 if (function_exists('protectVarDirectory')) {
@@ -1027,6 +1047,37 @@ foreach (glob(WB_PATH . '/languages/??.php') ?: [] as $file) {
     flush();
 }
 log_ok($MENU['LANGUAGES'] . ": $langOk reloaded");
+
+// ── CodeVet: PHP stored before the check existed ─────────────────────────────
+// Droplets and inline Outputfilter code are vetted when saved, but what was
+// already in the database (update from 1.6, restored backup) never was.
+// Reports only: nothing is deactivated. Details: Errorlogger -> CodeVet tab.
+try {
+    $cvScan = CodeVet::scanStored();
+    CodeVet::logStored($cvScan);
+    $cvMax  = 25;
+    foreach (array_slice($cvScan['problems'], 0, $cvMax) as $p) {
+        $f = $p['findings'][0];
+        log_warn(
+            ($p['type'] === 'droplet' ? 'Droplet' : 'Output filter') . ' "' . $p['name'] . '"'
+            . ($p['active'] ? '' : ' (inactive)') . ' fails CodeVet: ' . $f->message
+            . ($f->line > 0 ? ' (line ' . $f->line . ')' : '')
+            . (count($p['findings']) > 1 ? ' +' . (count($p['findings']) - 1) . ' more' : '')
+        );
+    }
+    if (count($cvScan['problems']) > $cvMax) {
+        log_warn('… and ' . (count($cvScan['problems']) - $cvMax) . ' more');
+    }
+    $cvText = 'CodeVet: ' . $cvScan['checked']['droplet'] . ' Droplets and '
+            . $cvScan['checked']['outputfilter'] . ' output filters checked';
+    if ($cvScan['problems'] === []) {
+        log_ok($cvText . ', all passed');
+    } else {
+        log_warn($cvText . ', ' . count($cvScan['problems']) . ' with findings (still active, review them: Admin tools -> Errorlogger -> CodeVet)');
+    }
+} catch (\Throwable $e) {
+    log_warn('CodeVet check of stored Droplets/filters skipped: ' . $e->getMessage());
+}
 
 // ── Session lock files left in the system temp dir ────────────────────────────
 // 1.7.0 before 2026-11-28 created one wbce_session_*.lock per session there

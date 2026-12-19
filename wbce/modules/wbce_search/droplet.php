@@ -46,7 +46,7 @@ $tags = (new WbceSearchStats($database))->getTagCloud(
 if ($tags === []) return '';
 
 // Layout and stylesheet: as picked in the tool's Layout tab
-// (WbceSearchLayouts — own copy, the search template's search/tagcloud.htt,
+// (WbceSearchLayouts — own copy, the search template's modules/wbce_search/tagcloud.htt,
 // or layouts/tagcloud_default.htt).
 // desc: omitted = language text, empty = no label, text = own label.
 WbceSearchLayouts::queueStylesheet();

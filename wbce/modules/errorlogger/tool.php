@@ -83,6 +83,20 @@ if (isset($_GET['delete']) && file_exists($logfile)) {
     ];
 }
 
+// ── CodeVet: check the Droplets / Outputfilters already stored (link carries an IDKEY)
+if (isset($_GET['cv_scan'])) {
+    if ($admin->checkIDKEY('cv_scan', false, 'GET', true, 'codevet_scan') === 'scan') {
+        $cvScan = CodeVet::scanStored();
+        CodeVet::logStored($cvScan);
+        $cvN = count($cvScan['problems']);
+        $warnings[] = $cvN === 0
+            ? ['type' => 'info',    'text' => sprintf($TXT['CV_SCAN_CLEAN'], $cvScan['checked']['droplet'], $cvScan['checked']['outputfilter'])]
+            : ['type' => 'warning', 'text' => sprintf($TXT['CV_SCAN_FOUND'], $cvScan['checked']['droplet'], $cvScan['checked']['outputfilter'], $cvN)];
+    } else {
+        $warnings[] = ['type' => 'warning', 'text' => $MESSAGE['GENERIC_SECURITY_ACCESS']];
+    }
+}
+
 // ── CodeVet: archive (rotate) the current audit log ────────────────────────
 if (isset($_GET['cv_archive']) && is_file(CodeVetLog::file())) {
     @rename(CodeVetLog::file(), CodeVetLog::dir() . '/codevet-' . date('Ymd-His') . '.log');
@@ -164,6 +178,7 @@ if ($tab === 'settings') {
         'CV_ROWS'     => $cvRows,
         'CV_SUMMARY'  => CodeVetLog::summary($cvRows),
         'CV_WITH_ALL' => $withAll,
+        'CV_SCAN_KEY' => $admin->getIDKEY('scan', 'codevet_scan'),
     ];
     $_SESSION['codevet_lastview'] = date('c');
 

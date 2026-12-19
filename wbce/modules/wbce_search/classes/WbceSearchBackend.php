@@ -170,8 +170,9 @@ class WbceSearchBackend
     private function viewLayout(): void
     {
         $edit = (string) ($_GET['edit'] ?? '');
-        if (WbceSearchLayouts::isTarget($edit) && is_file(WbceSearchLayouts::customPath($edit))) {
-            $path = WbceSearchLayouts::customPath($edit);
+        $src  = (string) ($_GET['src'] ?? 'custom');
+        $path = WbceSearchLayouts::editablePath($edit, $src);
+        if ($path !== '' && is_file($path)) {
             // CodeEditor queues its assets via I:: — that only works on a full
             // page load, which is why 'layout' is in FULL_LOAD_VIEWS.
             CodeEditor::init('wss_layout_content', $edit === 'css' ? 'css' : 'htt', [
@@ -179,14 +180,15 @@ class WbceSearchBackend
                 'toolbar'   => true,
                 'ajax_save' => true,
                 'ajax_url'  => WB_URL . '/modules/wbce_search/ajax_save_layout.php',
-                'ajax_data' => ['idKey' => $this->admin->getIDKEY(true), 'layout' => $edit],
+                'ajax_data' => ['idKey' => $this->admin->getIDKEY(true), 'layout' => $edit, 'source' => $src],
             ]);
             $this->render('layout', [
                 'mode'           => 'edit',
                 'layout'         => $edit,
+                'source'         => $src,
                 'file'           => [
                     'file' => basename($path),
-                    'rel'  => 'modules/wbce_search/layouts/' . basename($path),
+                    'rel'  => WbceSearchLayouts::rel($path),
                 ],
                 'layout_content' => (string) file_get_contents($path),
             ]);
@@ -204,6 +206,9 @@ class WbceSearchBackend
                 'options'     => $options,
                 'active'      => WbceSearchLayouts::active($layout),
                 'custom_file' => WbceSearchLayouts::LAYOUTS[$layout]['custom'],
+                'to_template' => $this->templateTarget($layout),
+                'auto'        => WbceSearchLayouts::autoTemplate($layout),
+                'locked'      => WbceSearchLayouts::autoLocked($layout),
             ];
         }
         $stylesheets = WbceSearchLayouts::stylesheets();
@@ -216,10 +221,26 @@ class WbceSearchBackend
             'layouts'        => $layouts,
             'stylesheets'    => $stylesheets,
             'css_custom'     => WbceSearchLayouts::CUSTOM_CSS,
+            'css_to_template' => $this->templateTarget('css'),
+            'css_auto'       => WbceSearchLayouts::autoTemplate('css'),
+            'css_locked'     => WbceSearchLayouts::autoLocked('css'),
             'stylesheet'     => WbceSearchLayouts::activeStylesheet(),
             'template_title' => WbceSearchLayouts::templateTitle(),
             'template_name'  => WbceSearchLayouts::templateName(),
         ]);
+    }
+
+    /**
+     * Where "Copy to template" writes a target (file name, path shown in the confirm,
+     * whether it is there already); [] without a usable template.
+     */
+    private function templateTarget(string $target): array
+    {
+        $path = WbceSearchLayouts::templateTargetPath($target);
+        if ($path === '') {
+            return [];
+        }
+        return ['file' => basename($path), 'exists' => is_file($path)];
     }
 
     private function viewSettings(): void
@@ -421,6 +442,8 @@ class WbceSearchBackend
                 'import_search'   => $this->opImport($mod),
                 'layout_pick'     => $this->opLayoutPick(),
                 'layout_create'   => $this->opLayoutCreate(),
+                'layout_to_template' => $this->opLayoutToTemplate(),
+                'layout_auto'     => $this->opLayoutAuto(),
                 'layout_save'     => $this->opLayoutSave(),
                 'layout_delete'   => $this->opLayoutDelete(),
                 'stylesheet_pick' => $this->opStylesheetPick(),
@@ -615,15 +638,33 @@ class WbceSearchBackend
     {
         $layout = $this->postedLayout();
         WbceSearchLayouts::createCustom($layout, (string) ($_POST['from'] ?? ''));
-        return [sprintf(L_('SEARCH:MSG_LAYOUT_CREATED'), WbceSearchLayouts::customName($layout)), 'success', ['edit' => $layout]];
+        return [sprintf(L_('SEARCH:MSG_LAYOUT_CREATED'), WbceSearchLayouts::customName($layout)), 'success', ['edit' => $layout, 'src' => 'custom']];
+    }
+
+    /** The "use the template's file automatically" checkbox of one group (absent = unticked). */
+    private function opLayoutAuto(): array
+    {
+        $layout = $this->postedLayout();
+        $on     = !empty($_POST['auto']);
+        WbceSearchLayouts::setAutoTemplate($layout, $on);
+        return [L_($on ? 'SEARCH:MSG_AUTO_ON' : 'SEARCH:MSG_AUTO_OFF'), 'success', []];
+    }
+
+    /** "Copy to template": the own copy or the shipped file → templates/<tpl>/modules/wbce_search/ (not activated). */
+    private function opLayoutToTemplate(): array
+    {
+        $layout = $this->postedLayout();
+        WbceSearchLayouts::copyToTemplate($layout, (string) ($_POST['from'] ?? ''));
+        return [sprintf(L_('SEARCH:MSG_TEMPLATE_COPIED'), basename(WbceSearchLayouts::templateTargetPath($layout))), 'success', []];
     }
 
     /** Editor form POST (AjaxSave off). "Save & back" returns to the list. */
     private function opLayoutSave(): array
     {
         $layout = $this->postedLayout();
-        WbceSearchLayouts::writeCustom($layout, (string) ($_POST['layout_content'] ?? ''));
-        return [L_('{MESSAGE:CHANGES_SAVE_SUCCESS}'), 'success', empty($_POST['back']) ? ['edit' => $layout] : []];
+        $source = (string) ($_POST['source'] ?? 'custom');
+        WbceSearchLayouts::write($layout, $source, (string) ($_POST['layout_content'] ?? ''));
+        return [L_('{MESSAGE:CHANGES_SAVE_SUCCESS}'), 'success', empty($_POST['back']) ? ['edit' => $layout, 'src' => $source] : []];
     }
 
     private function opLayoutDelete(): array
@@ -658,7 +699,7 @@ class WbceSearchBackend
         }
         $url = $this->toolUrl . '&action=' . $view
             . (!empty($extra['open']) ? '&open=' . urlencode($extra['open']) : '')
-            . (!empty($extra['edit']) ? '&edit=' . urlencode($extra['edit']) : '');
+            . (!empty($extra['edit']) ? '&edit=' . urlencode($extra['edit']) . '&src=' . urlencode((string) ($extra['src'] ?? 'custom')) : '');
         header('Location: ' . $url);
         exit;
     }

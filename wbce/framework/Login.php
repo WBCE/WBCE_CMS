@@ -325,6 +325,13 @@ class Login extends Admin
         }
 
         // --- Authentication successful — populate session ---
+        // New session ID for the new privilege level, old one deleted: an ID
+        // an attacker knew from before the login is worthless afterwards.
+        // The FTAN binding (SessionTokenIdentifier) survives the change.
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            WbceSession::regenerateId(true);
+        }
+
         $this->user_id = (int) $user['user_id'];
         $_SESSION['USER_ID']      = $this->user_id;
         $_SESSION['GROUP_ID']     = $user['group_id'];

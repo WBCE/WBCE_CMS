@@ -82,11 +82,29 @@ class LinkResolver
     public static function providerFor(string $keyword): ?self
     {
         $providers = self::discoverProviders();
-        if (!isset($providers[$keyword])) {
+
+        // Matched case-insensitively on purpose. discoverProviders() keys by
+        // the module DIRECTORY, which may be CamelCase ("Blog",
+        // "EventCalendar"), while resolveContent() lowercases a token's
+        // keyword before coming here. An exact isset() therefore made every
+        // module with a capital in its directory name unreachable through
+        // [keyword:id] — it simply never matched. That went unnoticed while
+        // the only providers were news_img, oneforall, global_comments and
+        // catalogue_hub, all lowercase.
+        $hit = $providers[$keyword] ?? null;
+        if ($hit === null) {
+            foreach ($providers as $dir => $entry) {
+                if (strcasecmp($dir, $keyword) === 0) {
+                    $hit = $entry;
+                    break;
+                }
+            }
+        }
+        if ($hit === null) {
             return null;
         }
 
-        [$class, $file] = $providers[$keyword];
+        [$class, $file] = $hit;
 
         if (!class_exists($class)) {
             require_once $file;
@@ -151,6 +169,31 @@ class LinkResolver
     }
 
     /**
+     * Everything this module lists below one section of a page, for a sitemap:
+     * what a visitor can open, with its address and — when the module knows
+     * it — the time it last changed.
+     *
+     * The default builds the list from linkItems() and resolve(), so a module
+     * that already has a link picker needs nothing more. A module overrides it
+     * when it can do better in one query (lastmod, publication window).
+     *
+     * @return array<int, array{label: string, url: string, lastmod: int}>
+     */
+    public function sitemapItems(int $sectionId, int $pageId): array
+    {
+        $out = [];
+        foreach ($this->linkItems($sectionId, $pageId) as $item) {
+            if (!preg_match('/^\[[a-z0-9_]+:([0-9]+)\]$/i', (string) ($item['value'] ?? ''), $m)) {
+                continue;
+            }
+            $url = $this->resolve((int) $m[1]);
+            if ($url !== null && $url !== '') {
+                $out[] = ['label' => (string) $item['label'], 'url' => $url, 'lastmod' => 0];
+            }
+        }
+        return $out;
+    }
+    /**
      * Where an item lives — the reverse of linkItems(). The token holds only
      * the module and the item id, so without this the link dialog cannot
      * show which page and entry an existing "[keyword:NN]" link points to.
@@ -179,5 +222,45 @@ class LinkResolver
     public function currentItemId(int $sectionId, int $pageId): ?int
     {
         return null;
+    }
+
+    /**
+     * Absolute URL of the backend form that edits one item (e.g. a news
+     * post) — used by FEE to offer "edit this item in the backend" on a
+     * detail page, where the page-level editor cannot reach the item.
+     * null = the module has no such form to link to.
+     */
+    public function backendEditUrl(int $itemId): ?string
+    {
+        return null;
+    }
+
+    /**
+     * What one item says about ITSELF — the fallback for meta tags on its
+     * detail page when nobody has written any.
+     *
+     * This answers a question only the module can: a post's title, its
+     * teaser, its lead image, when it was published. The upcoming AdminTool MetaManager uses
+     * it for the subject's <title>, description, og:image and article dates
+     * on a detail page, where the head would otherwise still carry the LIST
+     * page's values — the list's title on every post of the list, which
+     * looks deliberate and is wrong on all of them.
+     *
+     * NOTHING here is ever stored. These are fallbacks, resolved per request
+     * and beaten by any value an editor saved: a copy in the database would
+     * be stale the moment the item is edited, and it would make every item
+     * look as though someone had written its meta data by hand.
+     *
+     * Return only what the item really offers; leave a key out rather than
+     * returning an empty string, and never hand back a value borrowed from
+     * the container page. `description` must be plain text — strip the markup
+     * of a WYSIWYG field, because a description carrying tags is worse than
+     * none. `image` is an absolute URL, the dates ISO 8601 (date('c')).
+     *
+     * @return array{title?: string, description?: string, image?: string, image_alt?: string, published?: string, modified?: string, noindex?: bool}
+     */
+    public function itemMeta(int $itemId): array
+    {
+        return [];
     }
 }

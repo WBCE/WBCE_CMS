@@ -64,6 +64,11 @@ class WbceSession
             ini_set('session.cookie_httponly', 1);
             ini_set('session.cookie_samesite', 'Lax');
 
+            // Never adopt a session ID the client made up (session fixation):
+            // PHP asks the handler (WbceDbSession::validateId()) whether the
+            // ID exists and issues a fresh one if it does not.
+            ini_set('session.use_strict_mode', 1);
+
             // Secure flag — only when we know we are on HTTPS.
             // The defined() guard prevents a fatal error during early bootstrap
             // (e.g. install) where DOMAIN_PROTOCOLL may not yet be defined.

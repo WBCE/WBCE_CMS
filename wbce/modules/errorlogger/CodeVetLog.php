@@ -116,6 +116,7 @@ final class CodeVetLog
                 'exact'    => $unix ? date('Y-m-d H:i:s', $unix) : '',
                 'profile'  => in_array($profile, ['droplet', 'outputfilter', 'code2', 'addon'], true) ? $profile : 'other',
                 'severity' => str_ends_with($action, '_warned') ? 'warn' : 'block',
+                'stored'   => str_starts_with($action, 'stored_scan'),   // Update / "Check stored code" run, not a save
                 'count'    => 1,
                 'is_new'   => $unix > $since,
                 'findings' => $findings,

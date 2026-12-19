@@ -349,6 +349,19 @@ function get_menu_title(int $page_id): string
 }
 
 /**
+ * @brief   Function to get the page a section sits on
+ *
+ * @param   int $section_id
+ * @return  int  The page ID, 0 if there is no such section
+ */
+function get_sections_page_id(int $section_id): int
+{
+    return (int) $GLOBALS['database']->fetchValue(
+        'SELECT `page_id` FROM `{TP}sections` WHERE `section_id` = ?',
+        [$section_id]
+    );
+}
+/**
  * @brief   Function to get all parent page titles
  *
  * @param   int $iParentID
@@ -727,6 +740,54 @@ function protectVarDirectory(?string $sDir = null): bool
         @file_put_contents($sFile, $sContent);
     }
     return is_file($sDir . '/.htaccess');
+}
+
+/**
+ * Content of the block protectMediaDirectory() keeps in media/.htaccess.
+ *
+ * Uploaded SVG/HTML/XML files execute script in the site's origin when they
+ * are opened directly, i.e. with the rights of the logged-in administrator.
+ * The CSP "sandbox" gives such a document a unique origin and blocks its
+ * script; SVGs embedded as <img> are unaffected.
+ */
+function mediaHtaccessBlock(): string
+{
+    return "# BEGIN WBCE media protection\n"
+        . "# Active content in uploads must not run script when opened directly.\n"
+        . "# Do not remove; protectMediaDirectory() in framework/functions.php\n"
+        . "# maintains this block. nginx ignores .htaccess: add the same headers\n"
+        . "# to the location serving /media/ (see docs).\n"
+        . "<IfModule mod_headers.c>\n"
+        . "    Header always set X-Content-Type-Options \"nosniff\"\n"
+        . "    <FilesMatch \"(?i)\\.(svg|svgz|xml|xsl|xslt|html?|xhtml|xht|shtml)$\">\n"
+        . "        Header always set Content-Security-Policy \"default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; font-src 'self' data:; sandbox\"\n"
+        . "    </FilesMatch>\n"
+        . "</IfModule>\n"
+        . "# END WBCE media protection\n";
+}
+
+/**
+ * Make sure media/.htaccess carries the protection block from
+ * mediaHtaccessBlock(). A missing file is created; an existing one (local
+ * rules, other tools) keeps its content and gets the block appended once.
+ *
+ * @param  string|null $sDir  the directory to protect; default WB_PATH/media
+ * @return bool true if the block is in place afterwards
+ */
+function protectMediaDirectory(?string $sDir = null): bool
+{
+    $sDir ??= WB_PATH . (defined('MEDIA_DIRECTORY') ? MEDIA_DIRECTORY : '/media');
+    if (!is_dir($sDir)) {
+        return false;
+    }
+    $sFile    = $sDir . '/.htaccess';
+    $sCurrent = is_file($sFile) ? (string) @file_get_contents($sFile) : '';
+    if (strpos($sCurrent, '# BEGIN WBCE media protection') !== false) {
+        return true;
+    }
+    $sNew = $sCurrent === '' ? '' : rtrim($sCurrent) . "\n\n";
+    $sNew .= mediaHtaccessBlock();
+    return @file_put_contents($sFile, $sNew) !== false;
 }
 
 /**

@@ -1,4 +1,4 @@
-# show_menu2, version 4.16.0
+# show_menu2, version 4.16.3
 ## introducing `show_menu()` function alias.
 ---
 > **Note:** As of this version, `show_menu()` is a plain alias for `show_menu2()` with an identical signature. Both names can be used interchangeably; `show_menu()` is just the shorter spelling.
@@ -293,7 +293,8 @@ Any number of these optional flags may be combined:
 * `SM_SHOWHIDDEN`: Enables hidden pages to become visible when they are active (current page or parent page).
 * `SM_XHTML_STRICT`: Removes the `target` attribute from all links created by `[a]` or `[ac]` to preserve XHTML compatibility.
 * `SM_NO_TITLE`: Suppresses the value of `title` attributes on links created by `[a]` or `[ac]`.
-* `SM_EXTERNAL_MENULINKS`: For `menu_link` items, resolves external target URLs directly when configured with "External" link type, bypassing the redirect hop. Internal targets are always resolved automatically. Pure structure nodes (`Structure Only, no link`) get `href="#"`.
+* `SM_STUB_MENULINKS`: For `menu_link` items with an "External" link type, keep the URL of the `menu_link` page (the stub page that then redirects 301/302) instead of linking straight to the external address. Without this flag the external target is linked directly. Internal targets are always resolved automatically. Pure structure nodes (`Structure Only, no link`) get `href="#"`. Site-wide alternative: `define('SM2_CORRECT_MENU_LINKS', false);`.
+* `SM_EXTERNAL_MENULINKS`: *Deprecated, no effect since 4.16.3* — external `menu_link` targets are resolved directly by default. The constant still exists so existing templates keep working.
 * `SM_USE_ARIA`: Populates the `[aria]` placeholder with ARIA attributes for screen readers (`aria-current="page"`, `aria-haspopup="true"`, `aria-expanded="true/false"`). Automatically inserted for built-in `[a]` and `[ac]` tags.
 
 > The `$aOptions` parameter also accepts an associative array for extended usage. See [Extended Options](#extended-options).

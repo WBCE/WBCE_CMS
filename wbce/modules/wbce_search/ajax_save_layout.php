@@ -4,8 +4,9 @@
  *
  * Receives the HTT template content from the CodeEditorToolbar AJAX save
  * (Ctrl+S or the Save button while "AjaxSave" is ticked) and writes it to
- * the layout's own copy (POST layout = search | tagcloud → <x>_custom.htt),
- * activating it. The writing itself is WbceSearchLayouts::writeCustom() —
+ * the file being edited (POST layout = search | tagcloud | css, source = custom
+ * | template | the stylesheet id). Which file is in use stays as it is. The
+ * writing itself is WbceSearchLayouts::write() —
  * the same code the plain form POST (AjaxSave off) runs.
  *
  * Security: IDKEY (session-backed, non-consuming for repeated saves).
@@ -41,7 +42,8 @@ try {
     if (!WbceSearchLayouts::isTarget($layout)) {
         throw new RuntimeException(L_('SEARCH:MSG_SECURITY_ERROR'));
     }
-    WbceSearchLayouts::writeCustom($layout, (string) ($_POST['code_area_text'] ?? ''));
+    $source = (string) ($_POST['source'] ?? 'custom');
+    WbceSearchLayouts::write($layout, $source, (string) ($_POST['code_area_text'] ?? ''));
 } catch (RuntimeException $e) {
     http_response_code(500);
     (new Alerts(false))->toast($e->getMessage(), 'error');
@@ -49,4 +51,4 @@ try {
 }
 
 (new Alerts(false))->toast('MESSAGE:CHANGES_SAVE_SUCCESS', 'success');
-exit(json_encode(['ok' => true, 'file' => WbceSearchLayouts::customName($layout)]));
+exit(json_encode(['ok' => true, 'file' => basename(WbceSearchLayouts::editablePath($layout, $source))]));

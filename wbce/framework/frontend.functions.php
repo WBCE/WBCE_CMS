@@ -227,6 +227,44 @@ function section_is_viewable(array $section): bool
 }
 
 /**
+ * Runs a module's view.php in a scope of its own and returns its output.
+ *
+ * Internal helper of get_section_content(). A view.php is plain procedural
+ * code and may assign any variable name; running it here keeps those
+ * assignments away from get_section_content()'s variables (which it still
+ * needs after the view, e.g. to register the module's own frontend.css/js).
+ *
+ * The view sees the same variables as in WBCE 1.6 and 1.7.0: $page_id,
+ * $section_id, $admin, $database, $wb, $TEXT, $MENU, $HEADING, $MESSAGE and
+ * everything listed in $globals — plus $pageId, $iPageID, $iSectionID,
+ * $section and $aSection (copies; changing them has no effect outside).
+ *
+ * @param string $moduleViewFile  absolute path of the module's view.php
+ * @param array  $section         the section row (get_section_array())
+ * @param int    $sectionId       Section ID
+ * @return string                 captured output
+ */
+function wbce_include_section_view(string $moduleViewFile, array $section, int $sectionId): string
+{
+    global $database, $wb, $globals, $TEXT, $MENU, $HEADING, $MESSAGE;
+
+    $page_id    = $pageId = $iPageID = (int)$section['page_id'];
+    $section_id = $iSectionID = $sectionId;
+    $aSection   = $section;
+    $admin      = $wb;
+
+    if (isset($globals) && is_array($globals)) {
+        foreach ($globals as $globalName) {
+            global $$globalName;
+        }
+    }
+
+    ob_start();
+    require $moduleViewFile;
+    return (string)ob_get_clean();
+}
+
+/**
  * Renders the content of a specific section by including its module's view.php.
  *
  * Handles output buffering, OPF filters, section anchor and automatic modfile registration.
@@ -253,27 +291,20 @@ function get_section_content(int $sectionId, bool $useSecAnchor = false, string 
         return '';
     }
 
-    // Setup environment for legacy module view.php
-    ob_start();
+    // Everything this function needs AFTER the view has run is read from the
+    // $meta* copies below, and the view itself runs in wbce_include_section_view()
+    // — its own scope. A view.php may therefore assign to any variable name
+    // ($section, $pageId, $content, …) without breaking the rendering of its own
+    // section (wrong modfiles, wrong OPF filter, wrong anchor).
+    $metaModule    = (string)$section['module'];
+    $metaPageId    = (int)$section['page_id'];
+    $metaSectionId = (int)$section['section_id'];
 
-    $page_id    = $pageId    = (int)$section['page_id'];
-    $section_id = $sectionId;
-
-    global $database, $wb, $globals, $TEXT, $MENU, $HEADING, $MESSAGE;
-    $admin = $wb;
-
-    if (isset($globals) && is_array($globals)) {
-        foreach ($globals as $globalName) {
-            global $$globalName;
-        }
-    }
-
-    require $moduleViewFile;
-    $content = ob_get_clean();
+    $content = wbce_include_section_view($moduleViewFile, $section, $sectionId);
 
     // Apply OPF section filter
     if (function_exists('opf_apply_filters')) {
-        $content = opf_controller('section', $content, $section['module'], $pageId, $sectionId);
+        $content = opf_controller('section', $content, $metaModule, $metaPageId, $sectionId);
     }
 
     // Add section anchor
@@ -283,7 +314,7 @@ function get_section_content(int $sectionId, bool $useSecAnchor = false, string 
         if ($anchorId !== '') {
             $sectionAnchor = sprintf($secAnchorLayout, $anchorId);
         } elseif (defined('SEC_ANCHOR') && SEC_ANCHOR !== '') {
-            $sectionAnchor = sprintf($secAnchorLayout, SEC_ANCHOR . $section['section_id']);
+            $sectionAnchor = sprintf($secAnchorLayout, SEC_ANCHOR . $metaSectionId);
         } else {
             $sectionAnchor = '';
         }
@@ -294,14 +325,14 @@ function get_section_content(int $sectionId, bool $useSecAnchor = false, string 
     }
 
     // Register module modfiles (CSS/JS)
-    register_module_modfiles($section['module']);
+    register_module_modfiles($metaModule);
 
     // FEE (FrontEnd Edit) hook — the optional `fee` module wraps the section so a
     // logged-in editor gets an inline edit affordance (see modules/fee/). It is a
     // pure pass-through when fee is absent or the viewer may not edit this page, so
     // visitors always receive unwrapped, clean HTML. Mirrors the opf_* hook style.
     if (function_exists('fee_wrap_section')) {
-        $content = fee_wrap_section($content, $sectionId, $section['module'], (int) $section['page_id']);
+        $content = fee_wrap_section($content, $sectionId, $metaModule, $metaPageId);
     }
 
     return $content;

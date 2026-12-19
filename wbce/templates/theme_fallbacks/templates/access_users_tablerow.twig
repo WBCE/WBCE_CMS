@@ -35,17 +35,17 @@
                hx-target="#user-form-panel"
                hx-swap="innerHTML"
                hx-push-url="{{ ADMIN_URL }}/users/index.php?user_id={{ IDKEY }}&modify=1"
-               title="{{ L_('TEXT:MODIFY') }} {{ L_('TEXT:USER') }}">{{ rec.display_name }}</a>
+               title="{{ L_('TEXT:MODIFY') }} {{ L_('TEXT:USER') }}">{{ rec.display_name|e }}</a>
         {% else %}
-            <b>{{ rec.display_name }}</b>
+            <b>{{ rec.display_name|e }}</b>
         {% endif %}
-        <i> ({{ rec.username }})</i>
+        <i> ({{ rec.username|e }})</i>
         {% if rec.gdpr_check %}
             <small style="color:#73b53d;" title="GDPR check"><i class="fa fa-check-square"></i></small>
         {% endif %}
         {# Email below name — mobile only #}
         <span class="md-show-block" style="color:var(--text-muted);font-size:.75em;margin-top:.15em">
-            {{ rec.email }}
+            {{ rec.email|e }}
         </span>
     </td>
 
@@ -58,14 +58,14 @@
 
     {# Email — hidden on mobile (shown below name instead) #}
     <td class="md-hide">
-        <nobr><small>{{ rec.email }}</small></nobr>
+        <nobr><small>{{ rec.email|e }}</small></nobr>
     </td>
 
     {# Groups — hidden on mobile #}
     <td class="sm-hide">
         {% for key, group_name in rec.groups %}
             <nobr><span class="usergroup" title="{{ L_('TEXT:GROUP')}}-ID: {{ key }}">
-                    <b>{{ key }}</b> | {{ group_name }}
+                    <b>{{ key }}</b> | {{ group_name|e }}
             </span></nobr>
         {% endfor %}
     </td>

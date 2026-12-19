@@ -351,7 +351,7 @@ if ($module_type == "news_img") {
                     foreach($copied_tags as $cid => $ct) {
                         if($ct['tag']==$t['tag']) {
                             $database->query(sprintf(
-                                "INSERT IGNORE INTO `%smod_news_img_tags_posts` ".
+                                mod_nwi_insert_ignore() . " INTO `%smod_news_img_tags_posts` ".
                                 "(`post_id`,`tag_id`) VALUES ".
                                 "(%d,%d) ",
                                 TABLE_PREFIX, intval($post_id), intval($ct['tag_id'])

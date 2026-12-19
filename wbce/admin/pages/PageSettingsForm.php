@@ -392,6 +392,12 @@ final class PageSettingsForm extends PageForm
                     'searching'      => (int) $values['searching'],
                     'admin_groups'   => implode(',', $values['admin_groups']),
                     'viewing_groups' => implode(',', $values['viewing_groups']),
+                    // Title, description, keywords, template and visibility are
+                    // what a visitor and a search engine get — a change here is a
+                    // change of the page. WBCE Search re-indexes a section only when
+                    // its page's modified_when is newer than the index rows.
+                    'modified_when'  => time(),
+                    'modified_by'    => $this->admin->get_user_id(),
                 ];
                 if (array_key_exists('keywords', $values)) {
                     $row['keywords'] = h($values['keywords']);

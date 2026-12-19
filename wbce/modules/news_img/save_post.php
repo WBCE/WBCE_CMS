@@ -238,25 +238,32 @@ if ((!($database->is_error()))&&($old_section_id!=$section_id)) {
     $admin->touchSection((int) $section_id);
 }
 
-// remove current tags
-$database->query(sprintf(
-    "DELETE FROM `%smod_news_img_tags_posts` WHERE `post_id`=$post_id",
-    TABLE_PREFIX
-));
-// re-add marked tags
-if (is_array($tags) && count($tags)>0) {
-    $existing = mod_nwi_get_tags($section_id);
-    foreach (array_values($tags) as $t) {
-        $t = intval($t);
-        if (array_key_exists($t, $existing)) {
-            $database->query(sprintf(
-                "INSERT IGNORE INTO `%smod_news_img_tags_posts` VALUES('$post_id','$t')",
-                TABLE_PREFIX
-            ));
+// Replace the post's tags: remove the current links, add the marked ones.
+// One transaction — a failure half-way leaves the old tags untouched instead
+// of a post with none or only some. Since all links of this post were just
+// removed (and the ids de-duplicated), plain INSERTs are enough: no
+// MySQL-only "INSERT IGNORE" needed.
+try {
+    $database->transaction(function ($db) use ($post_id, $section_id, $tags) {
+        $db->query(sprintf(
+            "DELETE FROM `%smod_news_img_tags_posts` WHERE `post_id`=%d",
+            TABLE_PREFIX, $post_id
+        ));
+        if (is_array($tags) && count($tags) > 0) {
+            $existing = mod_nwi_get_tags($section_id);
+            foreach (array_unique(array_map('intval', array_values($tags))) as $t) {
+                if (array_key_exists($t, $existing)) {
+                    $db->query(sprintf(
+                        "INSERT INTO `%smod_news_img_tags_posts` (`post_id`,`tag_id`) VALUES (%d,%d)",
+                        TABLE_PREFIX, $post_id, $t
+                    ));
+                }
+            }
         }
-    }
+    });
+} catch (Throwable $e) {
+    // rolled back; $database keeps the error message for the check below
 }
-
 // Check result
 if ($database->is_error()) {
     $post_id_key = $admin->getIDKEY($id, 'post');

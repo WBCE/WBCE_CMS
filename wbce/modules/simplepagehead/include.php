@@ -17,7 +17,14 @@ if (count(get_included_files()) ==1) {
 }
 
 if (!function_exists('simplepagehead')) {
-    function simplepagehead($endtag="/", $norobotstag=1, $notoolbartag=0, $favicon=1, $generator=0, $metaend=0)
+    function simplepagehead(
+            $endtag="/", 
+            $norobotstag = 1, 
+            $notoolbartag = 0, 
+            $favicon = 1, 
+            $generator = 0, 
+            $metaend = 0
+        )
     {
 
         // Define module vars
@@ -50,13 +57,13 @@ if (!function_exists('simplepagehead')) {
 
 		if (file_exists(WB_PATH.'/modules/responsiveFG/info.php')) {
 			if (!isset($section_id) and (isset($catID))) {
-				$section_id = $database->get_one("SELECT `section_id` FROM `".TABLE_PREFIX."sections` WHERE `page_id`=".$page_id." AND `module`='responsiveFG'");
+				$section_id = $database->fetchValue("SELECT `section_id` FROM `{TP}sections` WHERE `page_id`=".$page_id." AND `module`='responsiveFG'");
 			}
 		}
 
         // Look for the module name of the current section
         if (isset($page_id) && isset($section_id)) {
-            $sections_query = $database->query("SELECT module FROM ".TABLE_PREFIX."sections WHERE page_id = '$page_id' AND section_id = '$section_id'");
+            $sections_query = $database->query("SELECT module FROM `{TP}sections` WHERE page_id = '$page_id' AND section_id = '$section_id'");
             $section = $sections_query->fetchRow();
 
             // Check if the module is added to the module list
@@ -76,16 +83,17 @@ if (!function_exists('simplepagehead')) {
                 $id_value = $$id_name;
 
                 // Get the header data out of the DB
-                $query = "SELECT $title_field_name, $description_field_name FROM ".TABLE_PREFIX."$table_name WHERE $id_name = '$id_value'";
+                $query = "SELECT $title_field_name, $description_field_name FROM `{TP}{$table_name}` WHERE $id_name = '$id_value'";
                 if ($keywords_field_name !='') {
-                    $query = "SELECT $title_field_name, $description_field_name, $keywords_field_name FROM ".TABLE_PREFIX."$table_name WHERE $id_name = '$id_value'";
+                    $query = "SELECT $title_field_name, $description_field_name, $keywords_field_name FROM `{TP}{$table_name}` WHERE $id_name = '$id_value'";
                 }
                 $query_module = $database->query($query);
                 $results_array = $query_module->fetchRow();
                 $the_title = $results_array[$title_field_name];
-                $the_description = strip_tags($results_array[$description_field_name]);
+                // decoded before the 160-character cut below, so it cannot cut an entity in half
+                $the_description = html_entity_decode(strip_tags((string) $results_array[$description_field_name]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 if ($keywords_field_name !='') {
-                    $the_keywords = strip_tags($results_array[$keywords_field_name]);
+                    $the_keywords = html_entity_decode(strip_tags((string) $results_array[$keywords_field_name]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
                 }
             }
         }
@@ -129,6 +137,12 @@ if (!function_exists('simplepagehead')) {
         if ($the_keywords == '') {
             $the_keywords = WEBSITE_KEYWORDS;
         }
+
+        // The page settings store description and keywords HTML-encoded, and
+        // I::insertMeta() escapes its value itself: without decoding first,
+        // "&" reaches the page as "&amp;amp;" and search engines show "&amp;".
+        $the_description = html_entity_decode((string) $the_description, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $the_keywords    = html_entity_decode((string) $the_keywords,    ENT_QUOTES | ENT_HTML5, 'UTF-8');
 
         echo "\n";
         echo '<meta http-equiv="Content-Type" content="text/html; charset=';

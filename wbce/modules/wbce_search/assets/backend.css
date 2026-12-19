@@ -314,7 +314,7 @@ button.button-sm {
 .wss-theme .wss-files { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
 .wss-theme .wss-file-row {
     /* fixed action column: the right-aligned paths end in one line */
-    display: grid; grid-template-columns: 16px minmax(0, 1fr) auto 64px; gap: 14px; align-items: center;
+    display: grid; grid-template-columns: 16px minmax(0, 1fr) auto 96px; gap: 14px; align-items: center;
     padding: 11px 12px 11px 16px;
 }
 .wss-theme .wss-file-row + .wss-file-row { border-top: 1px solid var(--border); }
@@ -351,10 +351,16 @@ button.button-sm {
     font-size: 15px; cursor: pointer; text-decoration: none;
 }
 .wss-theme .wss-act-icon:hover { background: #fff; border-color: var(--border); color: var(--text); }
+.wss-theme .wss-auto { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 10px 2px 0; font-size: 13px; }
+.wss-theme .wss-auto label { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; cursor: pointer; }
+.wss-theme .wss-auto input { margin: 0; accent-color: var(--accent, #5b7fb0); }
+.wss-theme .wss-auto code { font-family: 'IBM Plex Mono', ui-monospace, Consolas, monospace; font-size: 12.5px; }
+.wss-theme .wss-auto-note { color: var(--text-faint); font-size: 12px; }
+.wss-theme .wss-file-row > input:disabled, .wss-theme .wss-file-row > input:disabled + .wss-file-main { cursor: not-allowed; }
 .wss-theme .wss-act-icon:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .wss-theme .wss-act-icon-danger:hover { color: var(--danger); border-color: #efc9c4; background: #fdf5f4; }
 @media (max-width: 760px) {
-    .wss-theme .wss-file-row { grid-template-columns: 16px minmax(0, 1fr) 64px; }
+    .wss-theme .wss-file-row { grid-template-columns: 16px minmax(0, 1fr) 96px; }
     .wss-theme .wss-file-row .wss-path { display: none; }
 }
 

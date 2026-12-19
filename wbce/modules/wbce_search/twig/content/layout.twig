@@ -13,8 +13,17 @@
     forms after the list via form="…" (forms cannot nest). "Edit" on the
     template's or the default file asks first (data-confirm on the button),
     then copies it to <x>_custom.htt and opens the editor.
+    "Copy to template" (_copy_to_template.twig, own copy and default rows):
+    writes the file as search.htt / tagcloud.htt / search.css into
+    templates/<tpl>/modules/wbce_search/; asks first if it exists. Neither
+    copying nor saving changes the radio — only a click on the radio does.
+    The template's own files are edited in place (?edit=<layout>&src=template).
 
-    Editor: only the layout's own copy is edited.
+    "Use the template's file automatically" (_auto_template.twig) per group: while
+    ticked and the template ships the file, it is the one in use and the radios
+    are disabled.
+
+    Editor: the own copy or the template's file (hidden field "source").
       Save          AjaxSave ticked → CodeEditorToolbar saves via
                     ajax_save_layout.php (IDKEY), else a plain POST.
       Save & back   plain POST with back=1; hidden while AjaxSave is ticked
@@ -36,6 +45,7 @@
                 {{ FTAN }}
                 <input type="hidden" name="op" value="layout_save">
                 <input type="hidden" name="layout" value="{{ layout|e('html_attr') }}">
+                <input type="hidden" name="source" value="{{ source|e('html_attr') }}">
                 <div class="wss-ed-bar">
                     <code class="wss-file">{{ file.file|e }}</code>
                     <span class="wss-path">{{ file.rel|e }}</span>
@@ -76,39 +86,48 @@
             {% set rid = 'wss-l-' ~ layout ~ '-' ~ src %}
             <div class="wss-file-row{% if on %} is-on{% endif %}">
                 <input type="radio" name="source" value="{{ src }}" id="{{ rid }}" form="wss-pick-{{ layout }}"
-                       data-wss-autosubmit{% if on %} checked{% endif %}>
+                       data-wss-autosubmit{% if on %} checked{% endif %}{% if l.locked %} disabled{% endif %}>
                 <label for="{{ rid }}" class="wss-file-main">
                     <code class="wss-file">{{ o.file|e }}</code>
                     <span class="wss-file-meta">
                         {% if on %}<span class="wss-on">{{ L_('SEARCH:LAYOUT_ACTIVE') }}</span>{% endif %}
                         {% if src == 'custom' %}<span>{{ L_('SEARCH:LAYOUT_SRC_CUSTOM') }}</span><span>{{ L_('SEARCH:LAYOUT_MODIFIED')|format(o.modified) }}</span>
-                        {% else %}<span>{{ src == 'template' ? L_('SEARCH:LAYOUT_SRC_TEMPLATE')|format(template_title) : L_('SEARCH:LAYOUT_SRC_DEFAULT') }}</span><span><i class="fa fa-lock" aria-hidden="true"></i> {{ L_('SEARCH:LAYOUT_READONLY') }}</span>{% endif %}
+                        {% elseif src == 'template' %}<span>{{ L_('SEARCH:LAYOUT_SRC_TEMPLATE')|format(template_title) }}</span><span>{{ L_('SEARCH:LAYOUT_MODIFIED')|format(o.modified) }}</span>
+                        {% else %}<span>{{ L_('SEARCH:LAYOUT_SRC_DEFAULT') }}</span><span><i class="fa fa-lock" aria-hidden="true"></i> {{ L_('SEARCH:LAYOUT_READONLY') }}</span>{% endif %}
                     </span>
                 </label>
                 <label for="{{ rid }}" class="wss-path" title="{{ o.rel|e('html_attr') }}">{{ o.rel|e }}</label>
                 <span class="wss-file-acts">
-                    {% if src == 'custom' %}
-                    <a href="{{ TOOL_URI }}&amp;action=layout&amp;edit={{ layout|url_encode }}" class="wss-act-icon"
+                    {% if src == 'custom' or src == 'template' %}
+                    <a href="{{ TOOL_URI }}&amp;action=layout&amp;edit={{ layout|url_encode }}&amp;src={{ src }}" class="wss-act-icon"
                        title="{{ L_('SEARCH:BTN_EDIT')|e('html_attr') }}" aria-label="{{ L_('SEARCH:BTN_EDIT')|e('html_attr') }}"><i class="fa fa-pencil" aria-hidden="true"></i></a>
+                    {% if src == 'custom' %}
+                    {% include 'content/_copy_to_template.twig' with {form: 'wss-totpl-' ~ layout, from: src, tt: l.to_template} only %}
                     <button type="submit" class="wss-act-icon wss-act-icon-danger" form="wss-del-{{ layout }}"
                             title="{{ L_('SEARCH:BTN_DELETE')|e('html_attr') }}" aria-label="{{ L_('SEARCH:BTN_DELETE')|e('html_attr') }}"><i class="fa fa-trash" aria-hidden="true"></i></button>
+                    {% endif %}
                     {% else %}
-                    {% set from_label = src == 'template' ? L_('SEARCH:LAYOUT_FROM_TEMPLATE')|format(o.file) : L_('SEARCH:LAYOUT_FROM_DEFAULT')|format(o.file) %}
+                    {% set from_label = L_('SEARCH:LAYOUT_FROM_DEFAULT')|format(o.file) %}
                     <button type="submit" class="wss-act-icon" form="wss-create-{{ layout }}" name="from" value="{{ src }}"
                             title="{{ L_('SEARCH:BTN_EDIT')|e('html_attr') }}" aria-label="{{ L_('SEARCH:BTN_EDIT')|e('html_attr') }}"
                             data-confirm="{{ (custom_exists
                                 ? L_('SEARCH:CONFIRM_LAYOUT_OVERWRITE')|format(l.custom_file, from_label)
                                 : L_('SEARCH:CONFIRM_LAYOUT_CREATE')|format(l.custom_file, from_label))|e('html_attr') }}"><i class="fa fa-pencil" aria-hidden="true"></i></button>
+                    {% include 'content/_copy_to_template.twig' with {form: 'wss-totpl-' ~ layout, from: src, tt: l.to_template} only %}
                     {% endif %}
                 </span>
             </div>
             {% endfor %}
         </div>
+        {% include 'content/_auto_template.twig' with {form: 'wss-auto-' ~ layout, id: 'wss-auto-cb-' ~ layout, target: layout, on: l.auto, locked: l.locked, tt: l.to_template, TOOL_URI: TOOL_URI, FTAN: FTAN} only %}
         <form method="post" action="{{ TOOL_URI }}&amp;action=layout" id="wss-pick-{{ layout }}" hidden>
             {{ FTAN }}<input type="hidden" name="op" value="layout_pick"><input type="hidden" name="layout" value="{{ layout }}">
         </form>
         <form method="post" action="{{ TOOL_URI }}&amp;action=layout" id="wss-create-{{ layout }}" hidden>
             {{ FTAN }}<input type="hidden" name="op" value="layout_create"><input type="hidden" name="layout" value="{{ layout }}">
+        </form>
+        <form method="post" action="{{ TOOL_URI }}&amp;action=layout" id="wss-totpl-{{ layout }}" hidden>
+            {{ FTAN }}<input type="hidden" name="op" value="layout_to_template"><input type="hidden" name="layout" value="{{ layout }}">
         </form>
         {% if custom_exists %}
         <form method="post" action="{{ TOOL_URI }}&amp;action=layout" id="wss-del-{{ layout }}" hidden
@@ -125,7 +144,7 @@
         <div class="wss-fgroup-head">
             <i class="fa fa-paint-brush" aria-hidden="true"></i>
             <span class="wss-fgroup-title" role="heading" aria-level="3">{{ L_('SEARCH:LAYOUT_CARD_CSS') }}</span>
-            <span class="wss-fgroup-sub">{{ L_('SEARCH:LAYOUT_CARD_CSS_SUB') }} · {{ L_('SEARCH:LAYOUT_CSS_LEDE')|format(template_name ? 'templates/' ~ template_name ~ '/search/' : 'templates/…/search/', css_custom) }}</span>
+            <span class="wss-fgroup-sub">{{ L_('SEARCH:LAYOUT_CARD_CSS_SUB') }} · {{ L_('SEARCH:LAYOUT_CSS_LEDE')|format(template_name ? 'templates/' ~ template_name ~ '/modules/wbce_search/' : 'templates/…/modules/wbce_search/', css_custom) }}</span>
         </div>
         <div class="wss-files" role="radiogroup" aria-label="{{ L_('SEARCH:LAYOUT_CARD_CSS')|e('html_attr') }}">
             {% for id, s in stylesheets %}
@@ -133,7 +152,7 @@
             {% set rid = 'wss-css-' ~ loop.index %}
             <div class="wss-file-row{% if on %} is-on{% endif %}">
                 <input type="radio" name="stylesheet" value="{{ id|e('html_attr') }}" id="{{ rid }}" form="wss-pick-css"
-                       data-wss-autosubmit{% if on %} checked{% endif %}>
+                       data-wss-autosubmit{% if on %} checked{% endif %}{% if css_locked %} disabled{% endif %}>
                 <label for="{{ rid }}" class="wss-file-main">
                     {% if s.source == 'none' %}<span class="wss-file wss-file-plain">{{ L_('SEARCH:LAYOUT_CSS_NONE') }}</span>
                     {% else %}<code class="wss-file">{{ s.file|e }}</code>{% endif %}
@@ -141,33 +160,42 @@
                         {% if on %}<span class="wss-on">{{ L_('SEARCH:LAYOUT_ACTIVE') }}</span>{% endif %}
                         {% if s.source == 'custom' %}<span>{{ L_('SEARCH:LAYOUT_SRC_CUSTOM') }}</span><span>{{ L_('SEARCH:LAYOUT_MODIFIED')|format(s.modified) }}</span>
                         {% elseif s.source == 'none' %}<span>{{ L_('SEARCH:LAYOUT_CSS_NONE_HINT') }}</span>
-                        {% else %}<span>{{ s.source == 'template' ? L_('SEARCH:LAYOUT_SRC_TEMPLATE')|format(template_title) : L_('SEARCH:LAYOUT_SRC_DEFAULT') }}</span><span><i class="fa fa-lock" aria-hidden="true"></i> {{ L_('SEARCH:LAYOUT_READONLY') }}</span>{% endif %}
+                        {% elseif s.source == 'template' %}<span>{{ L_('SEARCH:LAYOUT_SRC_TEMPLATE')|format(template_title) }}</span><span>{{ L_('SEARCH:LAYOUT_MODIFIED')|format(s.modified) }}</span>
+                        {% else %}<span>{{ L_('SEARCH:LAYOUT_SRC_DEFAULT') }}</span><span><i class="fa fa-lock" aria-hidden="true"></i> {{ L_('SEARCH:LAYOUT_READONLY') }}</span>{% endif %}
                     </span>
                 </label>
                 <label for="{{ rid }}" class="wss-path"{% if s.rel %} title="{{ s.rel|e('html_attr') }}"{% endif %}>{{ s.rel|e }}</label>
                 <span class="wss-file-acts">
-                    {% if s.source == 'custom' %}
-                    <a href="{{ TOOL_URI }}&amp;action=layout&amp;edit=css" class="wss-act-icon"
+                    {% if s.source == 'custom' or s.source == 'template' %}
+                    <a href="{{ TOOL_URI }}&amp;action=layout&amp;edit=css&amp;src={{ id|url_encode }}" class="wss-act-icon"
                        title="{{ L_('SEARCH:BTN_EDIT')|e('html_attr') }}" aria-label="{{ L_('SEARCH:BTN_EDIT')|e('html_attr') }}"><i class="fa fa-pencil" aria-hidden="true"></i></a>
+                    {% if s.source == 'custom' %}
+                    {% include 'content/_copy_to_template.twig' with {form: 'wss-totpl-css', from: 'custom', tt: css_to_template} only %}
                     <button type="submit" class="wss-act-icon wss-act-icon-danger" form="wss-del-css"
                             title="{{ L_('SEARCH:BTN_DELETE')|e('html_attr') }}" aria-label="{{ L_('SEARCH:BTN_DELETE')|e('html_attr') }}"><i class="fa fa-trash" aria-hidden="true"></i></button>
+                    {% endif %}
                     {% elseif s.source != 'none' %}
-                    {% set from_label = s.source == 'template' ? L_('SEARCH:LAYOUT_FROM_TEMPLATE')|format(s.file) : L_('SEARCH:LAYOUT_FROM_DEFAULT')|format(s.file) %}
+                    {% set from_label = L_('SEARCH:LAYOUT_FROM_DEFAULT')|format(s.file) %}
                     <button type="submit" class="wss-act-icon" form="wss-create-css" name="from" value="{{ id|e('html_attr') }}"
                             title="{{ L_('SEARCH:BTN_EDIT')|e('html_attr') }}" aria-label="{{ L_('SEARCH:BTN_EDIT')|e('html_attr') }}"
                             data-confirm="{{ (css_custom_exists
                                 ? L_('SEARCH:CONFIRM_LAYOUT_OVERWRITE')|format(css_custom, from_label)
                                 : L_('SEARCH:CONFIRM_LAYOUT_CREATE')|format(css_custom, from_label))|e('html_attr') }}"><i class="fa fa-pencil" aria-hidden="true"></i></button>
+                    {% include 'content/_copy_to_template.twig' with {form: 'wss-totpl-css', from: 'default', tt: css_to_template} only %}
                     {% endif %}
                 </span>
             </div>
             {% endfor %}
         </div>
+        {% include 'content/_auto_template.twig' with {form: 'wss-auto-css', id: 'wss-auto-cb-css', target: 'css', on: css_auto, locked: css_locked, tt: css_to_template, TOOL_URI: TOOL_URI, FTAN: FTAN} only %}
         <form method="post" action="{{ TOOL_URI }}&amp;action=layout" id="wss-pick-css" hidden>
             {{ FTAN }}<input type="hidden" name="op" value="stylesheet_pick">
         </form>
         <form method="post" action="{{ TOOL_URI }}&amp;action=layout" id="wss-create-css" hidden>
             {{ FTAN }}<input type="hidden" name="op" value="layout_create"><input type="hidden" name="layout" value="css">
+        </form>
+        <form method="post" action="{{ TOOL_URI }}&amp;action=layout" id="wss-totpl-css" hidden>
+            {{ FTAN }}<input type="hidden" name="op" value="layout_to_template"><input type="hidden" name="layout" value="css">
         </form>
         {% if css_custom_exists %}
         <form method="post" action="{{ TOOL_URI }}&amp;action=layout" id="wss-del-css" hidden

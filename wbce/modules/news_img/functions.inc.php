@@ -948,7 +948,7 @@ function mod_nwi_post_copy($section_id,$page_id,$with_tags=false)
                                 if(!isset($section_tags[$id]) || $section_tags[$id]['section_id']!=0) {
                                     // link tag to section
                                     $database->query(sprintf(
-                                        "INSERT IGNORE INTO `%smod_news_img_tags_sections` " .
+                                        mod_nwi_insert_ignore() . " INTO `%smod_news_img_tags_sections` " .
                                         "(`section_id`,`tag_id`) VALUES (%d,%d)",
                                         TABLE_PREFIX,$section_id,$id
                                     ));
@@ -958,7 +958,7 @@ function mod_nwi_post_copy($section_id,$page_id,$with_tags=false)
                         // link tag to post
                         foreach($tags as $id => $tag) {
                             $database->query(sprintf(
-                                "INSERT IGNORE INTO `%smod_news_img_tags_posts` " .
+                                mod_nwi_insert_ignore() . " INTO `%smod_news_img_tags_posts` " .
                                 "(`post_id`,`tag_id`) VALUES (%d,%d)",
                                 TABLE_PREFIX,$post_id,$id
                             ));
@@ -1083,11 +1083,11 @@ function mod_nwi_post_get($post_id)
 		$this_page_id = $sectionArray['page_id'];
 		
 		$filename_next = WB_PATH.PAGES_DIRECTORY.'/'.$post['next_link'].PAGE_EXTENSION;
-		if ($post['next_link']!=='' && !file_exists($filename_next)) {
+		if (!empty($post['next_link']) && !file_exists($filename_next)) {
 			mod_nwi_create_file($filename_next, '', $post['next_id'], $post['section_id'], $this_page_id);
 		}
 		$filename_prev = WB_PATH.PAGES_DIRECTORY.'/'.$post['prev_link'].PAGE_EXTENSION;
-		if ($post['prev_link']!=='' && !file_exists($filename_prev)) {
+		if (!empty($post['prev_link']) && !file_exists($filename_prev)) {
 			mod_nwi_create_file($filename_prev, '', $post['prev_id'], $post['section_id'], $this_page_id);
 		}
 		
@@ -1250,7 +1250,11 @@ function mod_nwi_post_show(int $post_id)
 		return false;
 	} else{
 		$filename = WB_PATH.PAGES_DIRECTORY.$post['link'].PAGE_EXTENSION;
-        mod_nwi_create_file($filename, '', $post_id, $section_id, $page['page_id']);
+		// Only create a missing access file. Re-creating an existing one means deleting the file
+		// that PHP is executing right now: on Windows that fails and leaves the post without its file (404).
+		if (!file_exists($filename)) {
+			mod_nwi_create_file($filename, '', $post_id, $section_id, $page['page_id']);
+		}
 	}
 
     return $post;
@@ -2111,8 +2115,7 @@ $post_id = '.$post_id.';
 
 define("POST_SECTION", $section_id);
 define("POST_ID", $post_id);
-require("'.$index_location.'config.php");
-require(WB_PATH."/index.php");
+require("'.$index_location.'index.php");
 ?>';
     if ($handle = fopen($filename, 'w+')) {
         fwrite($handle, $content);
@@ -2786,5 +2789,19 @@ if (!function_exists('mod_nwi_get_section_array')) {
             }
         }
         return $aSection;
+    }
+}
+
+
+/**
+ * "INSERT IGNORE" is MySQL; SQLite spells it "INSERT OR IGNORE" (and rejects
+ * the MySQL form with: near "IGNORE": syntax error).
+ */
+if (!function_exists('mod_nwi_insert_ignore')) {
+    function mod_nwi_insert_ignore(): string
+    {
+        return (defined('DB_TYPE') && strtolower((string) DB_TYPE) === 'sqlite')
+            ? 'INSERT OR IGNORE'
+            : 'INSERT IGNORE';
     }
 }

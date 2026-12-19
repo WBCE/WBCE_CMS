@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LinkWidget — Vanilla ES6 Demo</title>
+
+<link rel="stylesheet" href="link-widget-vars.css">
+<link rel="stylesheet" href="../micromodal/modal.css">
+
+<style>
+    body {
+        font-family: var(--ws-font);
+        background: var(--ws-bg);
+        color: var(--ws-text);
+        max-width: 720px;
+        margin: 60px auto;
+        padding: 0 20px;
+        line-height: 1.6;
+    }
+    h1 { font-size: 1.4rem; }
+    .toolbar { margin: 20px 0; display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+        font-size: .85rem;
+        padding: .5rem 1rem;
+        background-color: var(--ws-accent);
+        color: #fff;
+        border: none;
+        border-radius: var(--ws-radius);
+        cursor: pointer;
+    }
+    .btn:hover { opacity: .9; }
+    .btn.secondary { background-color: var(--ws-border); color: var(--ws-text); }
+
+    .editor {
+        min-height: 160px;
+        border: 1px solid var(--ws-border);
+        border-radius: var(--ws-radius);
+        padding: 12px 14px;
+        background: var(--ws-surface);
+    }
+    .editor:focus { outline: 2px solid var(--ws-accent-subtle); }
+
+    #linkHtmlString { white-space: pre-wrap; word-break: break-all; min-height: 1.4em; }
+
+    .theme-toggle { font-size: .8rem; color: var(--ws-text-muted); cursor: pointer; }
+</style>
+</head>
+<body>
+
+<h1>LinkWidget — Standalone Demo</h1>
+<p>
+    Zwei Modi: Modus A fügt den Link direkt in ein <code>contenteditable</code>
+    Feld an der Cursor-Position ein. Modus B hat kein Zielfeld — dort landet
+    das erzeugte <code>&lt;a&gt;</code>-HTML nur in der Ausgabebox darunter.
+</p>
+
+<span class="theme-toggle" id="themeToggle">🌓 Dark/Light umschalten</span>
+
+<h2>Modus A — Insert in ein contenteditable-Feld</h2>
+<div class="toolbar">
+    <button class="btn" id="insertLinkBtn" type="button">INSERT LINK</button>
+</div>
+<div class="editor" id="editorArea" contenteditable="true">
+    Hier klicken, Cursor setzen und dann auf „INSERT LINK“ — der Link wird
+    an dieser Stelle eingefügt. Bestehenden Link doppelklicken, um ihn zu
+    bearbeiten.
+</div>
+
+<h2>Modus B — nur HTML-Ausgabe (kein Zielfeld)</h2>
+<div class="toolbar">
+    <button class="btn secondary" id="insertLinkBtnOutputOnly" type="button">INSERT LINK (nur Ausgabe)</button>
+</div>
+<pre id="linkHtmlString">— noch kein Link erzeugt —</pre>
+
+<script src="../micromodal/modal.min.js"></script>
+<script src="link-widget.js"></script>
+<script>
+
+    // ── Modus A: fügt echtes <a> in ein contenteditable ein ────────────────
+    const editorArea = document.getElementById('editorArea');
+    const widgetA = new LinkWidget({
+        insertTarget: editorArea,
+        output: document.getElementById('linkHtmlString') // optional: HTML zusätzlich anzeigen
+    });
+    widgetA.attach('#insertLinkBtn');
+
+    // Doppelklick auf bestehenden Link im Editor → Bearbeiten-Dialog
+    editorArea.addEventListener('dblclick', (e) => {
+        const a = e.target.closest('a');
+        if (a) widgetA.edit(a);
+    });
+
+    // ── Modus B: kein Zielfeld, nur die Ausgabebox ─────────────────────────
+    const widgetB = new LinkWidget({
+        output: document.getElementById('linkHtmlString')
+    });
+    widgetB.attach('#insertLinkBtnOutputOnly');
+
+    // ── Theme-Umschalter (setzt data-theme="dark" wie im Original-Plugin) ──
+    document.getElementById('themeToggle').addEventListener('click', () => {
+        document.documentElement.toggleAttribute('data-theme');
+        document.documentElement.dataset.theme =
+            document.documentElement.dataset.theme === 'dark' ? '' : 'dark';
+        if (!document.documentElement.dataset.theme) {
+            document.documentElement.removeAttribute('data-theme');
+        }
+    });
+</script>
+</body>
+</html>

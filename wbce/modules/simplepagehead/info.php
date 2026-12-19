@@ -29,7 +29,7 @@ $core = true;
 $module_directory   = 'simplepagehead';
 $module_name        = 'SimplePageHead';
 $module_function    = 'snippet';
-$module_version     = '0.9.0';
+$module_version     = '0.9.1';
 $module_platform    = '1.7.0';
 $module_author      = '';
 $module_author      = 'Chio, thorn, Christoph Marti, Florian Meerwinck';
@@ -38,9 +38,16 @@ $module_description = 'Snippet to generate better and simpler head tags (title, 
 
 /**
  * Version history
- * 
- * 
- * 0.9.0 
+ *
+ *
+ * 0.9.1
+ *
+ *         Meta description and keywords were HTML-encoded twice: the page
+ *         settings store them encoded, I::insertMeta() escapes again, so
+ *         "&" reached the page as "&amp;amp;". Values are decoded before
+ *         insertMeta(); module texts before the 160-character cut.
+ *
+ * 0.9.0
  * 
  *         Remove OPF placeholder system, use I::insertMeta()
  *

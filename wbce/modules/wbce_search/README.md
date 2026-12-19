@@ -126,8 +126,12 @@ Three cards: **search results page**, **tag cloud**, **stylesheet**. For
 each, pick which file is used:
 
 - your own copy (`layouts/<name>_custom.htt`, `layouts/fe_search_custom.css`)
-- the search template's file (`templates/<template>/search/…`, read only)
+- the search template's file (`templates/<template>/modules/wbce_search/search.htt`, `tagcloud.htt`, `search.css`; editable in place)
 - the shipped default (read only)
+
+"Copy to template" (the clone icon on the own copy and on the shipped file) writes that file as `search.htt`, `tagcloud.htt` or `search.css` into `templates/<template>/modules/wbce_search/` — the folder is created, an existing file is overwritten after a confirm. Copying changes nothing about which file is in use; only the radio does. The template then carries its own markup and styles; the folder must be writable.
+
+Each group has a checkbox *Use the template's file automatically if it ships a `search.htt` / `tagcloud.htt` / `search.css`*. While it is ticked and the template ships that file, the file is shown as active and the radios of that group are disabled; untick the checkbox to choose another file again. Ticked without such a file, nothing changes. On by default.
 
 "Edit" on a read-only file first copies it to your own copy. The layouts
 use the LayoutParser syntax (`[KEY]`, `{foreach}`, `{if}` …).
@@ -201,7 +205,7 @@ For any other module use the semi-config in the admin tool.
 | `active`    | `true`        | `false` hides the droplet (independent of the search page) |
 
 The HTML comes from a layout file; a template can override it with its own
-`search/tagcloud.htt`.
+`modules/wbce_search/tagcloud.htt`.
 
 ---
 

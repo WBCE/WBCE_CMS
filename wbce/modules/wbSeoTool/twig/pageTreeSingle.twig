@@ -16,7 +16,7 @@
     {% set modifyUrl   = '../pages/modify.php?page_id=' ~ page.page_id %}
     {% set sectionsUrl = '../pages/sections.php?page_id=' ~ page.page_id %}
     {% set settingsUrl = '../pages/settings.php?page_id=' ~ page.page_id %}
-    {% set restoreUrl  = '../pages/restore.php?page_id=' ~ page.page_id %}
+    {% set restoreUrl  = '../pages/restore.php?page_id=' ~ page.page_id ~ '&amp;trashkey=' ~ TRASH_KEY %}
     <li id="pID_{{ page.page_id }}" class="wbseotool-node visibility-{{ page.visibility }}{% if page.visibility == 'deleted' %} is-deleted{% endif %}">
         <details open data-node="{{ page.page_id }}">
             <summary>

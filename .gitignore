@@ -1,4 +1,18 @@
 *.db
 changelog_creator.sh
+
+# Test tooling — the runner is a 5 MB binary, fetched on demand (see tests/README.md)
+/phpunit.phar
+/.phpunit.cache/
+/tests/.phpunit.result.cache
+
+
+# Developer documentation (wbce/docs/) is kept out of the repository for now
+/wbce/docs/
+
 # wbstats is no longer shipped (removed in 1.7.0); local installs keep their copy
 /wbce/modules/wbstats/
+
+# WBCE Search: the admin's own layout copies (Layout tab), site-specific
+/wbce/modules/wbce_search/layouts/*_custom.htt
+/wbce/modules/wbce_search/layouts/*_custom.css
