@@ -78,6 +78,9 @@ purposes” (exactly at the WBCE fork point).
 | 2023-11-14              | **Bianka Martinovic**   | update include.php                                                                                                                                       |
 | 2026-07-29              | **Christian M. Stefan** | `SM2_CORRECT_MENU_LINKS` completely removed (native menu-link resolution), `SM2_EXTERNAL_MENULINKS`/`SM2_USE_ARIA` flags, `[aria]` placeholder — v4.15.0 |
 | 2026-08-05              | **Christian M. Stefan** | `show_menu()` as alias for `show_menu2()`, `SM_*` constant aliases for all `SM2_*` flags — v4.16.0                                                       |
+| 2026-09-06              | **Christian M. Stefan** | PHP 8.1+ deprecation notice (`array_key_exists()` with `null` key) fixed for menus without assigned pages — v4.16.1                                      |
+| 2026-12-07              | **Christian M. Stefan** | start page entry links to `WB_URL` with a trailing slash (no 301 hop for sites in a subfolder) — v4.16.2                                                 |
+| 2026-12-19              | **Christian M. Stefan** | external `menu_link` targets link directly by default again; `SM2_EXTERNAL_MENULINKS` is now a no-op, new `SM2_STUB_MENULINKS` flag — v4.16.3            |
 
 ## Complete author list (as complete as can be reconstructed)
 

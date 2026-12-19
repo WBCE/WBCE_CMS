@@ -34,8 +34,9 @@ $menuConstants = [
     'SHOWHIDDEN'         => 0x0800, // bit 11
     'XHTML_STRICT'       => 0x1000, // bit 12
     'NO_TITLE'           => 0x2000, // bit 13
-    'EXTERNAL_MENULINKS' => 0x4000, // bit 14 - resolve external menu_link targets directly (skip the redirect hop)
+    'EXTERNAL_MENULINKS' => 0x4000, // bit 14 - DEPRECATED no-op since 4.16.3: external menu_link targets are resolved directly by default
     'USE_ARIA'           => 0x8000, // bit 15 - populate the [aria] placeholder with aria-current/aria-haspopup/aria-expanded
+    'STUB_MENULINKS'     => 0x10000, // bit 16 - keep the menu_link page's own URL for EXTERNAL targets (redirect hop through the stub page)
 ];
 foreach ($menuConstants as $menuConstSuffix => $menuConstValue) {
     define('SM2_' . $menuConstSuffix, $menuConstValue);
@@ -49,6 +50,22 @@ define('_SM2_GROUP_1', 0x000F); // exactly one flag from group 1 is required
 
 // Include default formatter
 include_once("classes/sm2_formatter.php");
+
+/**
+ * Should EXTERNAL menu_link targets keep the stub page's URL (redirect hop)?
+ *
+ * Default: no - the menu links straight to the external address. Opt out per
+ * call with SM2_STUB_MENULINKS, or site-wide with the legacy switch
+ * define('SM2_CORRECT_MENU_LINKS', false) from before 4.15.0, so a site that
+ * set it explicitly keeps working as configured.
+ */
+function sm2_keep_external_stub($aFlags)
+{
+    if ($aFlags & SM2_STUB_MENULINKS) {
+        return true;
+    }
+    return defined('SM2_CORRECT_MENU_LINKS') && !SM2_CORRECT_MENU_LINKS;
+}
 
 function sm2_error_logs($error_str)
 {
@@ -552,7 +569,7 @@ function sm2_recurse(
                         $url = '#';
                     } elseif (isset($menuLinkData['internal'][$page['page_id']])) {
                         $url = $menuLinkData['internal'][$page['page_id']];
-                    } elseif (($aFlags & SM2_EXTERNAL_MENULINKS)
+                    } elseif (!sm2_keep_external_stub($aFlags)
                         && isset($menuLinkData['external'][$page['page_id']])
                     ) {
                         $url = $menuLinkData['external'][$page['page_id']];
