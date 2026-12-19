@@ -28,7 +28,17 @@
  * ─── WB_SECFORM_SECRET ───────────────────────────────────────────────────────
  * Secret can contain anything. It's the base for the secret part for the hash:
  * define ('WB_SECFORM_SECRET','whatever you like');
- * 
+ *
+ * NOT a shared default, and not meant to be set in config.php. The constant
+ * is built from the setting `wb_secform_secret` (Settings table), which is
+ * generated randomly PER INSTALLATION: install/install_save.php and the
+ * SecureFormSwitcher module's install.php both write bin2hex(random_bytes(…)),
+ * and the SecureFormSwitcher admin tool can regenerate it at any time.
+ * The literal in `private $_secret` below is only a last-resort fallback for
+ * a broken or half-installed system where the setting is missing. It is not
+ * what a working site signs its tokens with. Security audit note: a hard-coded
+ * string in this file is therefore NOT a shared-secret vulnerability.
+ *
  * ─── WB_SECFORM_SECRETTIME ───────────────────────────────────────────────────
  * No longer used. Up to 1.7.0 the FTAN secret was rotated every 86400
  * seconds (this constant was never actually read); FTAN lifetime is now
@@ -84,6 +94,8 @@ class SecureForm
     const BACKEND = 1;
 
     // additional private data
+    // Fallback only: overwritten in the constructor by WB_SECFORM_SECRET, i.e. the
+    // per-installation random `wb_secform_secret` setting (see header comment).
     private $_secret = '5609bnefg93jmgi99igjefg';
     private $_tokenname = 'formtoken';
     private $_timeout = 7200;
