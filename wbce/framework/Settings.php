@@ -427,6 +427,15 @@ class Settings
      */
     public static function showConstants(): array
     {
+        $data = self::collectConstants();
+        // Secrets are shown in clear text to the SuperAdmin (user id 1) only;
+        // everyone else, and CLI/cron without a session, gets them masked.
+        return (int) ($_SESSION['USER_ID'] ?? 0) === 1 ? $data : self::maskSecrets($data);
+    }
+
+    /** The unmasked data behind showConstants(). Never hand it to a caller directly. */
+    private static function collectConstants(): array
+    {
         // Section 1: constants from settings table
         $fromDb = [];
         foreach (self::$cache as $lowerName => $rawValue) {
@@ -495,7 +504,7 @@ class Settings
             return true;
         }
 
-        $data       = self::maskSecrets(self::showConstants());
+        $data       = self::maskSecrets(self::collectConstants());
         $fromDb     = $data['from_db'];
         $fileBased  = $data['file_based_settings'];
         $fromCode   = $data['from_code'];
