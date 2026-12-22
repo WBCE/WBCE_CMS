@@ -495,7 +495,7 @@ class Settings
             return true;
         }
 
-        $data       = self::showConstants();
+        $data       = self::maskSecrets(self::showConstants());
         $fromDb     = $data['from_db'];
         $fileBased  = $data['file_based_settings'];
         $fromCode   = $data['from_code'];
@@ -509,6 +509,7 @@ class Settings
         $lines[] = " * DB source : {TP}settings table\r\n";
         $lines[] = " *\r\n";
         $lines[] = " * FOR DEVELOPER REFERENCE ONLY.\r\n";
+        $lines[] = " * Passwords, keys and tokens are shown as " . self::SECRET_MASK . " - never written here.\r\n";
         $lines[] = " * The system always reads from the database — this file has no\r\n";
         $lines[] = " * effect on runtime behaviour. Use it to inspect which constants\r\n";
         $lines[] = " * are available and as an IDE hint source.\r\n";
@@ -556,6 +557,49 @@ class Settings
         }
 
         return rename($tmp, $cacheFile);
+    }
+
+    /** Shown instead of a secret's value in the snapshot. */
+    private const SECRET_MASK = '*****';
+
+    /**
+     * Names (of constants or of keys inside a JSON setting) whose value is a
+     * secret: passwords, secrets, tokens, HMAC/API/private keys, salts, and
+     * the database / SMTP login names. SECRETTIME and TOKENNAME are plain
+     * options, not secrets.
+     */
+    private const SECRET_NAME = '/(PASS(WORD)?($|_)|SECRET(?!TIME)|TOKEN(?!NAME)|HMAC|API_?KEY|PRIVATE_?KEY|_KEY$|SALT|(DB|SMTP)_USER(NAME)?$)/i';
+
+    /**
+     * Replaces the value of every secret by "*****" (empty values stay empty,
+     * so "not set" remains visible). Looks at constant names and, inside JSON
+     * strings and arrays, at their keys.
+     *
+     * @param  array<mixed> $data
+     * @return array<mixed>
+     */
+    private static function maskSecrets(array $data): array
+    {
+        foreach ($data as $name => $value) {
+            if (is_string($name) && preg_match(self::SECRET_NAME, $name)) {
+                if (is_string($value) ? $value !== '' : (is_scalar($value) && !is_bool($value))) {
+                    $data[$name] = self::SECRET_MASK;
+                    continue;
+                }
+            }
+            if (is_array($value)) {
+                $data[$name] = self::maskSecrets($value);
+            } elseif (is_string($value) && $value !== '' && ($value[0] === '{' || $value[0] === '[')) {
+                $decoded = json_decode($value, true);
+                if (is_array($decoded)) {
+                    $masked = self::maskSecrets($decoded);
+                    if ($masked !== $decoded) {
+                        $data[$name] = json_encode($masked, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                    }
+                }
+            }
+        }
+        return $data;
     }
 
     /**

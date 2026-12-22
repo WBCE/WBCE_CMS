@@ -565,7 +565,7 @@ Settings::set('rename_files_on_upload', implode(',', $mergedUploadBlocklist));
 Settings::set('sec_anchor',                  'wbce_', false);
 Settings::set('redirect_timer',              '1500', false);
 Settings::set('mediasettings',               '', false);
-Settings::set('wb_secform_secret',           bin2hex(random_bytes(12)), false);
+Settings::set('wb_secform_secret',           bin2hex(random_bytes(32)), false);
 Settings::set('wb_secform_timeout',          '7200', false);
 Settings::set('wb_secform_tokenname',        'formtoken', false);
 Settings::delete('secure_form_module');
