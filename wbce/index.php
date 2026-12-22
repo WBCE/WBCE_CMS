@@ -75,6 +75,10 @@ $bufferedContent = ob_get_clean();
 // Append the PRe output  so filter can handle it
 $content = $bufferedContent . $preOutput;
 
+// Editor content on the page (whichever module printed it) may need styles and
+// scripts. Queue them now: the page filters below place what is queued.
+WysiwygEditor::frontendAssets($content);
+
 // Load OPF Dashboard OutputFilter functions
 if (is_readable($file = WB_PATH . '/modules/outputfilter_dashboard/functions.php')) {
     require_once($file);  unset($file);

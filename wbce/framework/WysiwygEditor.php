@@ -170,6 +170,32 @@ class WysiwygEditor
     }
 
     /**
+     * Queue what the published page needs to show editor content (styles and
+     * scripts). index.php calls this once with the finished page, so a module
+     * that prints such content has nothing to do.
+     *
+     * Every installed editor is asked, not only the default one: content stays
+     * as it is when the site switches editors. An editor takes part with
+     * modules/<dir>/frontend_assets.php defining <dir>_wysiwyg_assets(string $html),
+     * which looks for its own markup and queues through AssetQueue (I::).
+     */
+    public static function frontendAssets(string $html): void
+    {
+        foreach (self::installedEditors() as $dir) {
+            $file = WB_PATH . '/modules/' . $dir . '/frontend_assets.php';
+            if (!is_file($file)) { continue; }
+            try {
+                include_once $file;
+                $fn = $dir . '_wysiwyg_assets';
+                if (function_exists($fn)) { $fn($html); }
+            } catch (\Throwable $e) {
+                // a broken editor module must not take the page down
+                error_log('WysiwygEditor::frontendAssets (' . $dir . '): ' . $e->getMessage());
+            }
+        }
+    }
+
+    /**
      * Installed editor module directories (type=module, function contains 'wysiwyg').
      * Cached for the request. Public so tooling/diagnostics can list them.
      *
