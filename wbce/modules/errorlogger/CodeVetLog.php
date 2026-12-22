@@ -45,6 +45,7 @@ final class CodeVetLog
         'page_id'    => 'Page',
         'zip'        => 'ZIP',
         'name'       => 'Name',
+        'user'       => 'User',
         'id'         => 'ID',
     ];
 
@@ -108,6 +109,9 @@ final class CodeVetLog
             $profile  = strtolower((string) $e['profile']);
             $findings = self::normFindings($e['findings'] ?? []);
             $context  = is_array($e['context'] ?? null) ? $e['context'] : [];
+            if (is_array($e['user'] ?? null)) {
+                $context['user'] = self::userLabel($e['user']);
+            }
             $unix     = strtotime((string) ($e['time'] ?? '')) ?: 0;
 
             $row = [
@@ -147,6 +151,13 @@ final class CodeVetLog
         unset($r);
 
         return $out;
+    }
+
+    /** "name (#id)" of the administrator a log line records. */
+    private static function userLabel(array $user): string
+    {
+        $name = trim((string) ($user['name'] ?? ''));
+        return ($name !== '' ? $name . ' ' : '') . '(#' . (int) ($user['id'] ?? 0) . ')';
     }
 
     /**
