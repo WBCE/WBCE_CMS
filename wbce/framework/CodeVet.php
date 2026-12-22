@@ -220,7 +220,7 @@ final class CodeVet
             }
 
             if ($id === T_EVAL && $rules['evalSeverity'] !== false) {
-                $findings[] = new CodeVetFinding('eval', 'eval() is forbidden', $line, '', $rules['evalSeverity']);
+                $findings[] = new CodeVetFinding('eval', 'eval() is ' . self::verdict($rules['evalSeverity']), $line, '', $rules['evalSeverity']);
                 continue;
             }
 
@@ -252,7 +252,7 @@ final class CodeVet
                 }
 
                 if ($rules['dynamicCallSeverity'] !== false && in_array($lower, ['call_user_func', 'call_user_func_array'], true)) {
-                    $findings[] = new CodeVetFinding('dynamic_call', "Dynamic function call is forbidden: {$content}()", $line, '', $rules['dynamicCallSeverity']);
+                    $findings[] = new CodeVetFinding('dynamic_call', 'Dynamic function call is ' . self::verdict($rules['dynamicCallSeverity']) . ": {$content}()", $line, '', $rules['dynamicCallSeverity']);
                     continue;
                 }
 
@@ -262,7 +262,7 @@ final class CodeVet
                 }
 
                 if (in_array($lower, $rules['warnFunctions'], true)) {
-                    $findings[] = new CodeVetFinding('blocked_function', "Function call is forbidden: {$content}()", $line, '', 'warn');
+                    $findings[] = new CodeVetFinding('blocked_function', "Function call is not recommended: {$content}()", $line, '', 'warn');
                     continue;
                 }
             }
@@ -456,7 +456,7 @@ final class CodeVet
             'time'     => date('c'),
             'action'   => $action,
             'profile'  => $profile->value,
-            'status'   => $findings === [] ? 'passed' : 'blocked',
+            'status'   => $findings === [] ? 'passed' : (self::hasBlocking($findings) ? 'blocked' : 'warned'),
             'findings' => array_map(
                 static fn (CodeVetFinding $f) => ['rule' => $f->rule, 'message' => $f->message, 'line' => $f->line, 'file' => $f->file],
                 $findings
@@ -465,6 +465,12 @@ final class CodeVet
         ];
 
         @file_put_contents($logFile, json_encode($entry, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . PHP_EOL, FILE_APPEND | LOCK_EX);
+    }
+
+    /** "forbidden" for a finding that blocks, "not recommended" for one that only warns. */
+    private static function verdict(string|false $severity): string
+    {
+        return $severity === 'warn' ? 'not recommended' : 'forbidden';
     }
 
     // ── Token helpers ────────────────────────────────────────────────────────
