@@ -217,13 +217,21 @@ Two fenced-block languages render as visual trees instead of code, via
 `layout/filetree.js` (the same renderer the TipTap editor uses, so a tree looks
 identical in the editor, in the reader and on the frontend):
 
-    ```file-tree      icons from the file extension, folders end in "/"
-    ```page-tree      page icons, plus WBCE's page visibility states
+    ```file-tree      icons by file type, open and closed folders
+    ```page-tree      one page icon per row, coloured by WBCE's visibility states
 
 Connector characters (`|`, `+`, `` ` ``, or the box-drawing `│ ├ └ ─`) set the
 indent depth; in a **file** tree the first space after `name.ext` starts the
 comment column, in a **page** tree only an explicit `//`, `#` or `/*` does —
-page titles contain spaces.
+page titles contain spaces. A **page** tree may simply be indented with spaces or
+tabs instead; its connector lines are then drawn from that.
+
+In a **file** tree source and text files get a page in the colour of their
+language; SQL, Markdown, `.htaccess`, SVG, archives, images and fonts have icons
+of their own, pixel images one colour per format; anything else, names without an
+extension included, is a plain file. A folder is a name ending in `/`, or a row
+with entries below it, so give an empty folder its slash. It is drawn open when
+entries follow below it, else closed.
 
 ### Markers
 
@@ -231,10 +239,12 @@ page titles contain spaces.
 |---------------------------------------------------------|------------|-------------------------------------------------|
 | `{public}` `{hidden}` `{private}` `{registered}` `{none}` | page-tree | sets the row icon to that visibility state |
 | `{menulink}` or 🔗 | both | inserts a link icon **where it stands** |
+| `{DE}` `{EN}` … (upper case) | both | shows that language's flag from `/languages/` at the end of the row |
 
-A page without a visibility marker renders as `public`. A row that groups others
-(top level, or a name ending in `/`) keeps the group icon unless it carries a
-marker itself. Markers are stripped from the rendered text.
+Every row of a page tree is a page and shows its visibility, `public` without a
+marker. A row with subpages, or with a name ending in `/`, is set in bold. Pages
+on the top level are written without indentation and have no connector lines.
+Markers are stripped from the rendered text.
 
 ```page-tree
 EN {menulink}
