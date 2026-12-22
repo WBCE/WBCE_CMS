@@ -871,7 +871,8 @@ class Wbce extends SecureForm
             'MESSAGES'      => $uMsg,
             'REDIRECT_URL'  => $sRedirectUri,
             'REDIRECT_TIME' => $iRedirectTime,
-            'USE_REDIRECT'  => $bUseRedirect
+            'USE_REDIRECT'  => $bUseRedirect,
+            'UNICODE_ICON'  => Alerts::ICON_MAP[$sType] ?? '',
         );
         $this->getThemeFile('_alerts.inc.twig', $aToTwig);
         if ($bAutoFooter == true) {

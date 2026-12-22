@@ -30,7 +30,7 @@ class Alerts
 
     /** * Unicode Standard Icons (Variation Selector \uFE0E forces monochrome text)
      */
-   private const ICON_MAP = [
+   public const ICON_MAP = [
         'success' => "\u{2714}\u{FE0E}",  // ✔ (Heavy Check Mark)
         'error'   => "\u{2718}\u{FE0E}",  // ✘ (Heavy Ballot X)
         'warning' => "\u{26A0}\u{FE0E}",  // ⚠ (Warning Sign)
