@@ -881,6 +881,7 @@ class AddonService
         if ($type === 'language') {
             foreach (glob($sourceDir . '/??.php') ?: [] as $f) {
                 copy($f, WB_PATH . '/languages/' . basename($f));
+                $this->invalidateOpcache(WB_PATH . '/languages/' . basename($f));
             }
         } else {
             $this->copyDir($sourceDir, $targetDir);
@@ -1178,7 +1179,25 @@ class AddonService
         );
         foreach ($it as $item) {
             $dest = $to . '/' . substr($item->getPathname(), strlen($from) + 1);
-            $item->isDir() ? @mkdir($dest, 0755, true) : copy($item->getPathname(), $dest);
+            if ($item->isDir()) {
+                @mkdir($dest, 0755, true);
+            } elseif (copy($item->getPathname(), $dest)) {
+                $this->invalidateOpcache($dest);
+            }
+        }
+    }
+
+    /**
+     * Drop a just-written PHP file from the opcode cache. With
+     * opcache.revalidate_freq (default 2 s) the old compiled copy of a file
+     * stays in use for a moment, so right after an upgrade a new tool.php
+     * ran with the old language file or class ("Undefined array key",
+     * "Call to undefined method"). Harmless where opcache is off.
+     */
+    protected function invalidateOpcache(string $file): void
+    {
+        if (function_exists('opcache_invalidate') && str_ends_with(strtolower($file), '.php')) {
+            @opcache_invalidate($file, true);
         }
     }
 
