@@ -375,6 +375,12 @@ font-size: .9rem;
 .cp-table td:last-child i.fa-trash {
     color: #c82d2d;
 }
+/* inside a (coloured) button the icon takes the button's text colour,
+   otherwise red on a red delete button is invisible */
+.cp-table td:last-child .button i.fa-trash,
+.cp-table td:last-child button i.fa-trash {
+    color: currentColor;
+}
 /* Inline confirm rows */
 tr.on-delete     { background: var(--danger-bg)  !important; }
 tr.on-deactivate { background: var(--warning-bg) !important; }

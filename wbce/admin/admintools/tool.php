@@ -88,10 +88,21 @@ if ($toolCheck) {
     // Load language files
     Lang::loadLanguage($modulePath);
 
-    // Capture tool output in its own buffer so it can be passed to the Twig wrapper
+    // Capture tool output in its own buffer so it can be passed to the Twig wrapper.
+    // The tool runs in THIS scope: one that include()s other modules' info.php
+    // (an update check, say) overwrites $module_name, $module_function ... —
+    // keep what the wrapper needs below and put it back afterwards.
+    $wrapperVars = [
+        'toolDir'         => $toolDir,
+        'module_name'     => $module_name,
+        'module_function' => $module_function ?? '',
+        'doSave'          => $doSave,
+        'noPage'          => $noPage,
+    ];
     ob_start();
     require WB_PATH . '/modules/' . $toolDir . '/tool.php';
     $toolContent = ob_get_clean();
+    extract($wrapperVars, EXTR_OVERWRITE);
 
     // Render via Twig wrapper (breadcrumb + div) or plain fallback for save/backend/no_page
     if (!$doSave && !$noPage && !preg_match('/backend/', $module_function)) {

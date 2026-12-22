@@ -856,6 +856,9 @@ table.cp-filemode tbody th {
 .cp-buttons-row,
 .cp-card-foot {
     display: flex;
+    /* wrap instead of overflowing on narrow screens; .pos-right keeps its
+       margin-left:auto and so stays on the right of the line it lands on */
+    flex-wrap: wrap;
     align-items: center;
     gap: .45rem;
     padding: .05rem 1rem;
