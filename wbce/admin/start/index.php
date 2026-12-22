@@ -117,6 +117,11 @@ if ($admin->get_group_id() == 1) {
     if (varDirectoryExposure() === true) {
         $sWarning .= ($sWarning !== '' ? '<hr>' : '') . varExposureHint();
     }
+    // ... and uploads (SVG/HTML/XML) served without the headers that keep
+    // their script from running (media/.htaccess ignored, nginx without the lines)
+    if (mediaProtectionStatus() === false) {
+        $sWarning .= ($sWarning !== '' ? '<hr>' : '') . mediaProtectionHint();
+    }
     // ... and a newer WBCE release on GitHub
     if (($sUpdateHint = wbceUpdateHint()) !== '') {
         $sWarning .= ($sWarning !== '' ? '<hr>' : '') . $sUpdateHint;
