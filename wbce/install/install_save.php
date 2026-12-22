@@ -595,7 +595,7 @@ $addonService->setProgress(function (array $r) use (&$_fatal, &$_currentType): v
     global $SIGNAL;
     $label = $r['label'];
     $msg   = isset($SIGNAL[$r['signal']])
-        ? sprintf($SIGNAL[$r['signal']], $_currentType, $label)
+        ? AddonService::signalText($r['signal'], $_currentType, $label)
         : $label;
     if ($r['signal'] === 'ADDON_PRECHECK_FAILED' || $r['signal'] === 'ADDON_SCRIPT_ERROR') {
         log_warn($msg);
@@ -656,7 +656,7 @@ $_currentType = $TXT['language'].':';
 foreach (glob(WB_PATH . '/languages/??.php') ?: [] as $file) {
     foreach ($addonService->dbRegister($file, 'language') as $r) {
         $msg = isset($SIGNAL[$r['signal']])
-            ? sprintf($SIGNAL[$r['signal']], $_currentType, $r['label'])
+            ? AddonService::signalText($r['signal'], $_currentType, $r['label'])
             : $r['label'];
         if (in_array($r['signal'], ['ADDON_INSERTED_OK', 'ADDON_UPDATED_OK'], true)) {
             log_ok($msg);

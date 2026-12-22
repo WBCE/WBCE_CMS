@@ -764,6 +764,9 @@ $SIGNAL['ADDON_IS_DEFAULT']      = 'Cannot uninstall %s "%s" — it is currently
 $SIGNAL['ADDON_NOT_WRITABLE']    = 'Cannot write to %s "%s" — check folder permissions.';
 // ── Version checks 
 $SIGNAL['ADDON_ALREADY_CURRENT'] = 'The %s "%s" is already at the current version.';
+$SIGNAL['ADDON_TYPE_module']      = 'module';
+$SIGNAL['ADDON_TYPE_template']    = 'template';
+$SIGNAL['ADDON_TYPE_language']    = 'language';
 $SIGNAL['ADDON_UPDATE_AVAILABLE']= 'An update is available for %s "%s".';
 $SIGNAL['ADDON_UP_TO_DATE']      = 'The %s "%s" is up to date.';
 // ── Path / Info 

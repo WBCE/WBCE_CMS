@@ -974,7 +974,7 @@ foreach (glob(WB_PATH . '/modules/*/') ?: [] as $dir) {
     if (!file_exists($dir . 'info.php')) continue;
     foreach ($addonService->dbRegister($dir, 'module', $knownAddons) as $r) {
         $msg = isset($SIGNAL[$r['signal']])
-            ? sprintf($SIGNAL[$r['signal']], 'module', $r['label'])
+            ? AddonService::signalText($r['signal'], 'module', $r['label'])
             : $r['label'];
         if (in_array($r['signal'], ['ADDON_INSERTED_OK', 'ADDON_UPDATED_OK'], true)) {
             log_ok($msg); $modOk++;
@@ -1020,7 +1020,7 @@ foreach (glob(WB_PATH . '/templates/*/') ?: [] as $dir) {
     if (!file_exists($dir . 'info.php')) continue;
     foreach ($addonService->dbRegister($dir, 'template', $knownAddons) as $r) {
         $msg = isset($SIGNAL[$r['signal']])
-            ? sprintf($SIGNAL[$r['signal']], 'template', $r['label'])
+            ? AddonService::signalText($r['signal'], 'template', $r['label'])
             : $r['label'];
         if (in_array($r['signal'], ['ADDON_INSERTED_OK', 'ADDON_UPDATED_OK'], true)) {
             log_ok($msg); $tplOk++;
@@ -1036,7 +1036,7 @@ log_ok($MENU['TEMPLATES'] . ": $tplOk reloaded");
 foreach (glob(WB_PATH . '/languages/??.php') ?: [] as $file) {
     foreach ($addonService->dbRegister($file, 'language') as $r) {
         $msg = isset($SIGNAL[$r['signal']])
-            ? sprintf($SIGNAL[$r['signal']], 'language', $r['label'])
+            ? AddonService::signalText($r['signal'], 'language', $r['label'])
             : $r['label'];
         if (in_array($r['signal'], ['ADDON_INSERTED_OK', 'ADDON_UPDATED_OK'], true)) {
             log_ok($msg); $langOk++;

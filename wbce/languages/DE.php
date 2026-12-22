@@ -771,6 +771,9 @@ $SIGNAL['ADDON_IS_DEFAULT']      = '%s "%s" kann nicht deinstalliert werden — 
 $SIGNAL['ADDON_NOT_WRITABLE']    = 'In %s "%s" kann nicht geschrieben werden — Ordnerberechtigungen prüfen.';
 // ── Versionsprüfung
 $SIGNAL['ADDON_ALREADY_CURRENT'] = '%s "%s" ist bereits auf dem aktuellen Stand.';
+$SIGNAL['ADDON_TYPE_module']      = 'Modul';
+$SIGNAL['ADDON_TYPE_template']    = 'Template';
+$SIGNAL['ADDON_TYPE_language']    = 'Sprache';
 $SIGNAL['ADDON_UPDATE_AVAILABLE']= 'Ein Update ist verfügbar für %s "%s".';
 $SIGNAL['ADDON_UP_TO_DATE']      = '%s "%s" ist auf dem neuesten Stand.';
 // ── Pfad / Info

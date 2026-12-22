@@ -764,6 +764,9 @@ $SIGNAL['ADDON_IS_DEFAULT']      = '%s "%s" kan niet worden gedeïnstalleerd —
 $SIGNAL['ADDON_NOT_WRITABLE']    = 'Kan niet schrijven naar %s "%s" — controleer maprechten.';
 // ── Versiecontrole
 $SIGNAL['ADDON_ALREADY_CURRENT'] = '%s "%s" is al up-to-date.';
+$SIGNAL['ADDON_TYPE_module']      = 'module';
+$SIGNAL['ADDON_TYPE_template']    = 'template';
+$SIGNAL['ADDON_TYPE_language']    = 'taal';
 $SIGNAL['ADDON_UPDATE_AVAILABLE']= 'Er is een update beschikbaar voor %s "%s".';
 $SIGNAL['ADDON_UP_TO_DATE']      = '%s "%s" is up-to-date.';
 // ── Pad / Info

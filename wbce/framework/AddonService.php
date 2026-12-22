@@ -712,6 +712,14 @@ class AddonService
             [$type, $type . '_off', $dir]
         );
 
+        // Version registered before this update, for the "from … to …" message
+        $oldVersion = $exists
+            ? (string) $this->db->fetchValue(
+                "SELECT `version` FROM `{TP}addons` WHERE `type` IN (?, ?) AND `directory` = ? ORDER BY `addon_id` LIMIT 1",
+                [$type, $type . '_off', $dir]
+            )
+            : '';
+
         $row = $info;
         $row['type']         = $type;
         $row['updated_when'] = time();
@@ -764,8 +772,16 @@ class AddonService
             $this->denyAddonForNonAdminGroups($dir, $type, $info['function'] ?? '');
         }
 
+        $label = $info['name'] ?? $dir;
+        if ($exists) {
+            $newVersion = (string) ($info['version'] ?? '');
+            if ($oldVersion !== '' && $newVersion !== '' && $oldVersion !== $newVersion) {
+                $label .= ' [v. ' . $oldVersion . ' → ' . $newVersion . ']';
+            }
+        }
+
         return [['signal' => $exists ? 'ADDON_UPDATED_OK' : 'ADDON_INSERTED_OK',
-                 'label'  => $info['name'] ?? $dir]];
+                 'label'  => $label]];
     }
 
     // ── Filesystem ────────────────────────────────────────────────────────────
@@ -828,6 +844,29 @@ class AddonService
     }
 
     // ── Signal helpers ────────────────────────────────────────────────────────
+
+    /**
+     * The message for a signal, with the addon type in the current language
+     * ("module" -> "Modul"). A type at the very start of the sentence gets a
+     * capital letter. Falls back to the raw type word when the language has
+     * no $SIGNAL['ADDON_TYPE_<type>'] (other languages fall back to EN).
+     *
+     * @param string $signal  e.g. 'ADDON_UPDATED_OK'
+     * @param string $type    'module' | 'template' | 'language'
+     * @param string $label   addon name (already carries the version, if any)
+     */
+    public static function signalText(string $signal, string $type, string $label): string
+    {
+        global $SIGNAL;
+        if (!isset($SIGNAL[$signal])) {
+            return $label;
+        }
+        $word = $SIGNAL['ADDON_TYPE_' . $type] ?? $type;
+        if (str_starts_with($SIGNAL[$signal], '%s') && $word !== '') {
+            $word = mb_strtoupper(mb_substr($word, 0, 1)) . mb_substr($word, 1);
+        }
+        return sprintf($SIGNAL[$signal], $word, $label);
+    }
 
     protected function addSignal(string $signal, string $label): array
     {
