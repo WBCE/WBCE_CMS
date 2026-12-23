@@ -25,7 +25,7 @@ Author: Christian M. Stefan (<https://www.wbeasy.de>) · License: GNU GPL2
   (`[pagelink:5]#chapter-2`).
 - **Email** — `mailto:` with optional subject and message.
 - **Phone** — `tel:`.
-- **Media** — a link to a file of the media library, with a built-in file browser (elFinder).
+- **Media** — a link to a file of the media library, with the core's file picker (`include/MediaPicker`).
 - **Fields** — link text, title, class, rel, inline style, target (`_self`, `_blank`, `_top`).
   Class and rel are multi-selects whose option lists can be extended by the editor; new
   values are remembered for all editors.
@@ -153,7 +153,7 @@ Everything has a default; a typical call only passes `onInsert`.
 | `labels` | server language | Override single texts. |
 | `allowedTargets` | `['_self','_blank','_top']` | Target options offered. |
 | `defaultTarget` | `''` (same window) | Preselected target of a new link. |
-| `mediaPicker(onPick, currentUrl)` | built-in elFinder | Your own file browser. |
+| `mediaPicker(onPick, currentUrl)` | `include/MediaPicker` | Your own file browser. |
 | `modalId` | `link-widget-modal` | Id of the dialog element (use different ids for two widgets on a page). |
 | `doc` | `document` | Document the dialog is shown in (e.g. the parent document when the widget runs inside an iframe). |
 | `theme` | – | `'dark'` forces the dark palette. |
@@ -169,7 +169,6 @@ Normally set by the server defaults, but they can be overridden per call:
 | `flagBase` | URL of the language flag images |
 | `classOptions`, `relOptions` | Preset values of the class and rel lists |
 | `saveOptionsUrl`, `ftan`, `preset` | Where new class/rel values are saved, the form token it needs, and the tinymce_wbce preset whose lists receive them |
-| `elfinderUrl` | The elFinder bridge used by the Media tab |
 | `includeUrl` | `WB_URL/include` — only used to load wbeSelect and MicroModal when the page has not queued them |
 
 ### Features
@@ -209,7 +208,7 @@ Order of precedence: built-in → server (`window.LinkWidgetDefaults`) → `Link
 
 `LinkWidgetConfig::defaults()` collects what the widget needs from the installation:
 the endpoints of tinymce_wbce, the class/rel lists of its default preset, the form token for
-saving new values, the elFinder bridge and the dialog texts in the active language.
+saving new values and the dialog texts in the active language.
 `plugin.php` writes the result into the page as `window.LinkWidgetDefaults`.
 
 A script that does not use `I::loadPlugin()` can load `link-widget.js` itself and fetch the

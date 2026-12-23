@@ -293,6 +293,12 @@ if ($success) {
             }
             $zip->close();
 
+            // New files are on disk; do not let opcache serve the old compiled
+            // ones (opcache.revalidate_freq) while install/update.php starts.
+            if (function_exists('opcache_reset')) {
+                @opcache_reset();
+            }
+
             echo '<span style="color: #28a745;">✅ ' . sprintf($LANG['EXEC_FILES_EXTRACTED'], count($filesToExtract), htmlspecialchars($path)) . '</span>';
 
             if (!empty($skippedFiles)) {

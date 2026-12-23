@@ -220,7 +220,7 @@ final class CodeVet
             }
 
             if ($id === T_EVAL && $rules['evalSeverity'] !== false) {
-                $findings[] = new CodeVetFinding('eval', 'eval() is forbidden', $line, '', $rules['evalSeverity']);
+                $findings[] = new CodeVetFinding('eval', 'eval() is ' . self::verdict($rules['evalSeverity']), $line, '', $rules['evalSeverity']);
                 continue;
             }
 
@@ -252,7 +252,7 @@ final class CodeVet
                 }
 
                 if ($rules['dynamicCallSeverity'] !== false && in_array($lower, ['call_user_func', 'call_user_func_array'], true)) {
-                    $findings[] = new CodeVetFinding('dynamic_call', "Dynamic function call is forbidden: {$content}()", $line, '', $rules['dynamicCallSeverity']);
+                    $findings[] = new CodeVetFinding('dynamic_call', 'Dynamic function call is ' . self::verdict($rules['dynamicCallSeverity']) . ": {$content}()", $line, '', $rules['dynamicCallSeverity']);
                     continue;
                 }
 
@@ -262,7 +262,7 @@ final class CodeVet
                 }
 
                 if (in_array($lower, $rules['warnFunctions'], true)) {
-                    $findings[] = new CodeVetFinding('blocked_function', "Function call is forbidden: {$content}()", $line, '', 'warn');
+                    $findings[] = new CodeVetFinding('blocked_function', "Function call is not recommended: {$content}()", $line, '', 'warn');
                     continue;
                 }
             }
@@ -432,6 +432,35 @@ final class CodeVet
     // ── Audit log ────────────────────────────────────────────────────────────
 
     /**
+     * One line of the audit log. "user" (id + name of the logged-in
+     * administrator) says who saved the code or uploaded the package; absent
+     * where no one is logged in (update run, CLI). No IP address on purpose:
+     * it is personal data, and the log has no retention period.
+     *
+     * @param  CodeVetFinding[] $findings
+     * @return array<string,mixed>
+     */
+    public static function logEntry(string $action, CodeVetProfile $profile, array $findings, array $context = []): array
+    {
+        $entry = [
+            'time'     => date('c'),
+            'action'   => $action,
+            'profile'  => $profile->value,
+            'status'   => $findings === [] ? 'passed' : (self::hasBlocking($findings) ? 'blocked' : 'warned'),
+            'findings' => array_map(
+                static fn (CodeVetFinding $f) => ['rule' => $f->rule, 'message' => $f->message, 'line' => $f->line, 'file' => $f->file],
+                $findings
+            ),
+            'context'  => $context,
+        ];
+        $userId = (int) ($_SESSION['USER_ID'] ?? 0);
+        if ($userId > 0) {
+            $entry['user'] = ['id' => $userId, 'name' => (string) ($_SESSION['USERNAME'] ?? '')];
+        }
+        return $entry;
+    }
+
+    /**
      * @param CodeVetFinding[] $findings
      */
     public static function logEvent(string $action, CodeVetProfile $profile, array $findings, array $context = []): void
@@ -452,19 +481,15 @@ final class CodeVet
             @rename($logFile, $logDir . '/codevet-' . date('Ymd-His') . '.log');
         }
 
-        $entry = [
-            'time'     => date('c'),
-            'action'   => $action,
-            'profile'  => $profile->value,
-            'status'   => $findings === [] ? 'passed' : 'blocked',
-            'findings' => array_map(
-                static fn (CodeVetFinding $f) => ['rule' => $f->rule, 'message' => $f->message, 'line' => $f->line, 'file' => $f->file],
-                $findings
-            ),
-            'context'  => $context,
-        ];
+        $entry = self::logEntry($action, $profile, $findings, $context);
 
         @file_put_contents($logFile, json_encode($entry, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . PHP_EOL, FILE_APPEND | LOCK_EX);
+    }
+
+    /** "forbidden" for a finding that blocks, "not recommended" for one that only warns. */
+    private static function verdict(string|false $severity): string
+    {
+        return $severity === 'warn' ? 'not recommended' : 'forbidden';
     }
 
     // ── Token helpers ────────────────────────────────────────────────────────

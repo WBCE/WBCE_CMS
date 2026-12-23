@@ -23,12 +23,14 @@
  *       rendered tree. Runs automatically on load for the whole document.
  *
  * opts.kind: 'file' (default) picks icons from the file extension,
- *            'page' renders page/page-group icons instead, and understands the
+ *            'page' gives every entry a page icon and understands the
  *            page visibility markers {public} {hidden} {private} {registered}
  *            {none} (they set the row icon and are stripped from the text).
+ *            A page tree indented with spaces or tabs gets its connector lines.
  *
  * Inline markers work in both kinds and are replaced where they stand:
- *            {menulink} — see INLINE_ICONS.
+ *            {menulink} or the glyph 🔗 — see INLINE_ICONS.
+ *            {DE}, {EN} … put a language flag at the end of the row — see FLAG_RE.
  *
  * enhance() skips anything inside a .ProseMirror: there the node views own the
  * DOM and replacing nodes underneath ProseMirror would corrupt its mapping.
@@ -36,14 +38,44 @@
 (function () {
     'use strict';
 
-    var FILE_RE   = /^([a-zA-Z0-9_\-\.]+\.(js|css|php|txt|json|html|md|sql|woff2|woff|ttf|otf|eot))(\s.*|$)/i;
-    var FOLDER_RE = /^([a-zA-Z0-9_\-\.][a-zA-Z0-9_\-\.\/]*\/)(\s.*|$)/;
+    /* A name with an extension is a file. The first letter of an extension is a
+     * letter, so the "0" in "1.7.0" is none. */
+    var FILE_RE   = /^([^\s\/]*\.([a-zA-Z][a-zA-Z0-9]*))(\s.*|$)/;
+    // extension → icon class; anything not listed gets the plain file icon
+    var ICON_OF = {};
+    [
+        ['php', 'php'], ['js', 'js mjs cjs'], ['css', 'css'], ['html', 'html htm'], ['twig', 'twig'], ['htt', 'htt'],
+        ['json', 'json'], ['sql', 'sql'], ['ini', 'ini'], ['md', 'md markdown'], ['htaccess', 'htaccess'],
+        ['txt', 'txt xml yml yaml csv log sh env gitignore'],
+        ['zip', 'zip rar 7z tar gz tgz bz2 xz'],
+        ['svg', 'svg'],
+        // pixel images share a shape, the second class gives the format its colour
+        ['image icon-png', 'png'], ['image icon-jpg', 'jpg jpeg'], ['image icon-gif', 'gif'],
+        ['image icon-webp', 'webp'], ['image icon-avif', 'avif'], ['image icon-ico', 'ico'],
+        ['image icon-bmp', 'bmp'], ['image icon-tif', 'tif tiff'],
+        ['font', 'woff2 woff ttf otf eot']
+    ].forEach(function (pair) {
+        pair[1].split(' ').forEach(function (ext) { ICON_OF[ext] = pair[0]; });
+    });
+    var FOLDER_RE = /^([^\s\/][^\s]*\/)(\s.*|$)/;
     // Comment start in a PAGE tree — an explicit marker only, never a space.
     var COMMENT_RE = /\s*(\/\/|#|\/\*)/;
     // Page visibility marker, e.g. "Blog {private}" — the five states WBCE
     // knows for a page. Recognised in page trees only; stripped before the
     // name/comment split, so it never shows up as text.
     var STATUS_RE = /\s*\{(public|hidden|private|registered|none)\}/i;
+
+    /* Language flags: {DE}, {EN} … (upper case only) put the flag of that language
+     * at the end of the row, in both tree kinds. The codes are the ones WBCE ships
+     * in /languages/; anything else in braces, such as {TP} or {ID}, stays text. */
+    var FLAG_RE = /\s*\{(BG|CA|CS|DA|DE|EN|ES|ET|FI|FR|GR|HR|HU|IT|LV|NL|NO|PL|PT|RU|SK|SV|TR)\}/g;
+    // /languages/ of this installation, found from the address of this script: in
+    // a module, a template's copy, or WBCE's asset cache (MINIFY_JS, bundles)
+    var FLAG_BASE = (function () {
+        var src  = document.currentScript ? document.currentScript.src : '';
+        var root = src.replace(/\/(?:templates\/[^\/]+\/modules|modules|cache)\/.*$/, '');
+        return root !== src ? root + '/languages/' : '';
+    }());
 
     /* Inline icons: a marker is replaced by an icon AT ITS POSITION in the text,
      * unlike the visibility markers above, which set the row's leading icon and
@@ -112,7 +144,8 @@
         if (last < rest.length) el.appendChild(document.createTextNode(rest.slice(last)));
     }
 
-    function classify(contentPart, kind) {
+    // holds: entries follow below this line, one level deeper
+    function classify(contentPart, kind, holds) {
         var out = { name: '', comment: '', icon: 'icon-file', isFolder: false, status: '' };
 
         if (kind === 'page') {
@@ -124,39 +157,69 @@
             out.name     = (cm ? contentPart.slice(0, cm.index) : contentPart).replace(/\s+$/, '');
             out.comment  = cm ? contentPart.slice(cm.index) : '';
             out.isFolder = /\/$/.test(out.name.replace(INLINE_RE, '').replace(/\s+$/, ''));
-            out.icon     = out.isFolder ? 'icon-pagegroup' : 'icon-page';
             return out;
         }
 
         var fileMatch = contentPart.match(FILE_RE);
         if (fileMatch) {
-            var ext = fileMatch[2].toLowerCase();
-            out.name    = fileMatch[1];
-            out.icon    = /^(woff2|woff|ttf|otf|eot)$/.test(ext) ? 'icon-font' : 'icon-' + ext;
-            out.comment = fileMatch[3] || '';
-            return out;
+            var ext   = fileMatch[2].toLowerCase();
+            var known = Object.prototype.hasOwnProperty.call(ICON_OF, ext);
+            // "www.example.org" with entries below it is a folder, "notes.zip" stays an archive
+            if (known || !holds) {
+                out.name    = fileMatch[1];
+                out.icon    = known ? 'icon-' + ICON_OF[ext] : 'icon-file';
+                out.comment = fileMatch[3] || '';
+                return out;
+            }
         }
 
         var folderMatch = contentPart.match(FOLDER_RE);
         if (folderMatch) {
             out.name     = folderMatch[1];
-            out.icon     = 'icon-folder';
+            out.icon     = holds ? 'icon-folder-open' : 'icon-folder';
             out.comment  = folderMatch[2] || '';
             out.isFolder = true;
             return out;
         }
 
+        // no extension and no slash: a folder when something is in it, else a file
         var fallbackMatch = contentPart.match(/^([a-zA-Z0-9_\-\.]+)(\s.*|$)/);
-        if (fallbackMatch) {
-            out.name     = fallbackMatch[1];
-            out.icon     = 'icon-folder';
-            out.comment  = fallbackMatch[2] || '';
-            out.isFolder = true;
-        } else {
-            out.name     = contentPart;
-            out.isFolder = true;
-        }
+        out.name     = fallbackMatch ? fallbackMatch[1] : contentPart;
+        out.comment  = fallbackMatch ? fallbackMatch[2] || '' : '';
+        out.icon     = holds ? 'icon-folder-open' : 'icon-file';
+        out.isFolder = !!holds;
         return out;
+    }
+
+    /* A page tree is usually typed with plain indentation. Turn that into the
+     * connector characters, so that it gets the same lines as a tree drawn with
+     * them. Source that already holds a connector is left as it is. */
+    function connect(lines) {
+        if (lines.some(function (l) { return /^\s*[│├└]/.test(l); })) return lines;
+
+        var rows = [], open = [];
+        lines.forEach(function (line) {
+            var text = line.replace(/^\s+/, '');
+            if (!text.trim()) return;
+            var width = line.slice(0, line.length - text.length).replace(/\t/g, '    ').length;
+            while (open.length && open[open.length - 1] >= width) open.pop();
+            rows.push({ depth: open.length, text: text });
+            open.push(width);
+        });
+
+        return rows.map(function (row, at) {
+            var prefix = '';
+            for (var level = 1; level <= row.depth; level++) {
+                // does another entry follow on this level before the branch ends?
+                var more = false;
+                for (var next = at + 1; next < rows.length && rows[next].depth >= level; next++) {
+                    if (rows[next].depth === level) { more = true; break; }
+                }
+                if (level < row.depth) prefix += more ? '│   ' : '    ';
+                else                   prefix += more ? '├── ' : '└── ';
+            }
+            return prefix + row.text;
+        });
     }
 
     function render(text, opts) {
@@ -169,12 +232,23 @@
         var rootUl = document.createElement('ul');
         rootUl.className = 'treeview-root';
 
-        String(text == null ? '' : text).split('\n').forEach(function (line) {
+        var source = String(text == null ? '' : text).split('\n');
+        if (kind === 'page') source = connect(source);
+
+        source.forEach(function (line, index, lines) {
             var isContentless = !line.replace(/[│├└─\s ]/g, '').trim();
 
             var prefixMatch = line.match(/^([│├└─\s ]+)/);
             var prefix      = prefixMatch ? prefixMatch[1] : '';
             var contentPart = line.substring(prefix.length);
+
+            // does the next line with a name on it sit deeper?
+            var holds = false;
+            for (var next = index + 1; next < lines.length; next++) {
+                if (!lines[next].replace(/[│├└─\s ]/g, '').trim()) continue;
+                holds = lines[next].match(/^[│├└─\s ]*/)[0].length > prefix.length;
+                break;
+            }
 
             var li = document.createElement('li');
             li.className = 'treeview-item';
@@ -206,18 +280,27 @@
                 });
             }
 
-            var node = classify(contentPart, kind);
+            var flags = [];
+            if (FLAG_BASE) {
+                contentPart = contentPart.replace(FLAG_RE, function (m, code) {
+                    flags.push(code);
+                    return '';
+                });
+                if (flags.length) contentPart = contentPart.replace(/^\s+/, '');
+            }
 
-            // A page tree's root-level entries group the ones below them.
-            if (kind === 'page' && !prefix) {
-                node.icon     = 'icon-pagegroup';
+            var node = classify(contentPart, kind, holds);
+
+            // A page tree has no real root: the top level is bold only where it
+            // has subpages, like every other level.
+            if (kind === 'page' && holds) {
                 node.isFolder = true;
             }
 
-            // Visibility icon: explicit marker always wins (a whole section can be
-            // private, too); a page without a marker is public, which is what the
-            // WBCE page settings default to.
-            if (kind === 'page' && (status || !node.isFolder)) {
+            // Every entry of a page tree is a page, one with subpages too: its icon
+            // shows the visibility. Without a marker a page is public, which is what
+            // the WBCE page settings default to.
+            if (kind === 'page') {
                 node.icon   = 'icon-status-' + (status || 'public');
                 node.status = status || 'public';
             }
@@ -237,6 +320,20 @@
                 commentSpan.className = 'tree-comment';
                 writeText(commentSpan, node.comment);
                 li.appendChild(commentSpan);
+            }
+
+            if (flags.length) {
+                var flagSpan = document.createElement('span');
+                flagSpan.className = 'tree-flags';
+                flags.forEach(function (code) {
+                    var img = document.createElement('img');
+                    img.className = 'tree-flag';
+                    img.src   = FLAG_BASE + code + '.svg';
+                    img.alt   = code;
+                    img.title = code;
+                    flagSpan.appendChild(img);
+                });
+                li.appendChild(flagSpan);
             }
 
             rootUl.appendChild(li);

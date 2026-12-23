@@ -28,6 +28,13 @@
  * way — nothing to touch in info.php, nothing to keep in sync with the
  * addons table after an update.
  *
+ * Showing a token as it is: put a backslash after the opening bracket,
+ * `[\pagelink:15]`, `[\news_img:3]`, `[\wblink15]` (the same idea as `[\[Name]]`
+ * for droplets). The token is not resolved and is output as `[pagelink:15]` —
+ * with the brackets as &#91; / &#93;, so that no later pass over the page
+ * (the output filter after a module that has resolved its own text, say) can
+ * resolve it after all. The browser shows the brackets.
+ *
  * Used by modules/outputfilter_dashboard/plugins/core_outputfilters/opf_pagelink.php
  * at render time.
  */
@@ -40,9 +47,12 @@ class LinkResolver
     {
         // Legacy [wblinkNN] — deprecated, still resolved as a plain pagelink
         // for content saved before [pagelink:NN] existed.
+        // [\wblinkNN] is the escaped form: shown, not resolved.
         $content = preg_replace_callback(
-            '/\[wblink([0-9]+)\]/i',
-            static fn(array $m): string => self::resolvePageLink((int) $m[1]) ?? $m[0],
+            '/\[(\\\\)?wblink([0-9]+)\]/i',
+            static fn(array $m): string => $m[1] !== ''
+                ? self::showToken('wblink' . $m[2])
+                : (self::resolvePageLink((int) $m[2]) ?? $m[0]),
             $content
         );
 
@@ -50,10 +60,13 @@ class LinkResolver
         // Core 'pagelink' itself is built in, 
         // everything else is looked up via module discovery.
         $content = preg_replace_callback(
-            '/\[([a-z0-9_]+):([0-9]+)\]/i',
+            '/\[(\\\\)?([a-z0-9_]+):([0-9]+)\]/i',
             static function (array $m): string {
-                $keyword = strtolower($m[1]);
-                $id      = (int) $m[2];
+                if ($m[1] !== '') {
+                    return self::showToken($m[2] . ':' . $m[3]); // [\keyword:NN]
+                }
+                $keyword = strtolower($m[2]);
+                $id      = (int) $m[3];
                 $resolved = $keyword === 'pagelink'
                     ? self::resolvePageLink($id)
                     : self::resolveModuleItem($keyword, $id);
@@ -63,6 +76,12 @@ class LinkResolver
         );
 
         return $content;
+    }
+
+    /** An escaped token, as it is shown: [keyword:NN] with the brackets as entities. */
+    private static function showToken(string $inner): string
+    {
+        return '&#91;' . $inner . '&#93;';
     }
 
     private static function resolvePageLink(int $pageId): ?string

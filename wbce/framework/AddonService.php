@@ -712,6 +712,14 @@ class AddonService
             [$type, $type . '_off', $dir]
         );
 
+        // Version registered before this update, for the "from … to …" message
+        $oldVersion = $exists
+            ? (string) $this->db->fetchValue(
+                "SELECT `version` FROM `{TP}addons` WHERE `type` IN (?, ?) AND `directory` = ? ORDER BY `addon_id` LIMIT 1",
+                [$type, $type . '_off', $dir]
+            )
+            : '';
+
         $row = $info;
         $row['type']         = $type;
         $row['updated_when'] = time();
@@ -764,8 +772,16 @@ class AddonService
             $this->denyAddonForNonAdminGroups($dir, $type, $info['function'] ?? '');
         }
 
+        $label = $info['name'] ?? $dir;
+        if ($exists) {
+            $newVersion = (string) ($info['version'] ?? '');
+            if ($oldVersion !== '' && $newVersion !== '' && $oldVersion !== $newVersion) {
+                $label .= ' [v. ' . $oldVersion . ' → ' . $newVersion . ']';
+            }
+        }
+
         return [['signal' => $exists ? 'ADDON_UPDATED_OK' : 'ADDON_INSERTED_OK',
-                 'label'  => $info['name'] ?? $dir]];
+                 'label'  => $label]];
     }
 
     // ── Filesystem ────────────────────────────────────────────────────────────
@@ -829,6 +845,29 @@ class AddonService
 
     // ── Signal helpers ────────────────────────────────────────────────────────
 
+    /**
+     * The message for a signal, with the addon type in the current language
+     * ("module" -> "Modul"). A type at the very start of the sentence gets a
+     * capital letter. Falls back to the raw type word when the language has
+     * no $SIGNAL['ADDON_TYPE_<type>'] (other languages fall back to EN).
+     *
+     * @param string $signal  e.g. 'ADDON_UPDATED_OK'
+     * @param string $type    'module' | 'template' | 'language'
+     * @param string $label   addon name (already carries the version, if any)
+     */
+    public static function signalText(string $signal, string $type, string $label): string
+    {
+        global $SIGNAL;
+        if (!isset($SIGNAL[$signal])) {
+            return $label;
+        }
+        $word = $SIGNAL['ADDON_TYPE_' . $type] ?? $type;
+        if (str_starts_with($SIGNAL[$signal], '%s') && $word !== '') {
+            $word = mb_strtoupper(mb_substr($word, 0, 1)) . mb_substr($word, 1);
+        }
+        return sprintf($SIGNAL[$signal], $word, $label);
+    }
+
     protected function addSignal(string $signal, string $label): array
     {
         $record = ['signal' => $signal, 'label' => $label];
@@ -881,6 +920,7 @@ class AddonService
         if ($type === 'language') {
             foreach (glob($sourceDir . '/??.php') ?: [] as $f) {
                 copy($f, WB_PATH . '/languages/' . basename($f));
+                $this->invalidateOpcache(WB_PATH . '/languages/' . basename($f));
             }
         } else {
             $this->copyDir($sourceDir, $targetDir);
@@ -1178,7 +1218,25 @@ class AddonService
         );
         foreach ($it as $item) {
             $dest = $to . '/' . substr($item->getPathname(), strlen($from) + 1);
-            $item->isDir() ? @mkdir($dest, 0755, true) : copy($item->getPathname(), $dest);
+            if ($item->isDir()) {
+                @mkdir($dest, 0755, true);
+            } elseif (copy($item->getPathname(), $dest)) {
+                $this->invalidateOpcache($dest);
+            }
+        }
+    }
+
+    /**
+     * Drop a just-written PHP file from the opcode cache. With
+     * opcache.revalidate_freq (default 2 s) the old compiled copy of a file
+     * stays in use for a moment, so right after an upgrade a new tool.php
+     * ran with the old language file or class ("Undefined array key",
+     * "Call to undefined method"). Harmless where opcache is off.
+     */
+    protected function invalidateOpcache(string $file): void
+    {
+        if (function_exists('opcache_invalidate') && str_ends_with(strtolower($file), '.php')) {
+            @opcache_invalidate($file, true);
         }
     }
 

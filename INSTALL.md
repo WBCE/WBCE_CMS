@@ -39,4 +39,18 @@ location ^~ /media/ {
 }
 ```
 
+The path in the first line is the URL path of the media folder: if WBCE is
+installed in a subdirectory (`/cms/`) or the media folder was renamed, adjust
+it (`/cms/media/`). Reload nginx afterwards (`nginx -t && nginx -s reload`).
+
+Check the result with an uploaded SVG (or the probe file WBCE creates itself):
+
+```bash
+curl -I https://example.org/media/wbce_access_check.xml
+```
+
+The response must contain `X-Content-Type-Options: nosniff` and a
+`Content-Security-Policy` with `sandbox`. The backend start page runs the same
+check and warns administrators when the headers do not arrive.
+
 The same applies to `var/`

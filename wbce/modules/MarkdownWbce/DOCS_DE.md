@@ -174,13 +174,21 @@ Zwei Fenced-Block-Sprachen werden als visueller Baum statt als Code gerendert,
 über `layout/filetree.js` (derselbe Renderer wie im TipTap-Editor — ein Baum
 sieht im Editor, im Reader und im Frontend identisch aus):
 
-    ```file-tree      Icons aus der Dateiendung, Ordner enden auf "/"
-    ```page-tree      Seiten-Icons plus WBCEs Sichtbarkeits-Zustände
+    ```file-tree      Icons nach Dateityp, offene und geschlossene Ordner
+    ```page-tree      ein Seiten-Icon je Zeile, in der Farbe der Sichtbarkeit
 
 Die Verbindungszeichen (`│ ├ └ ─`) bestimmen die Einrückungstiefe. Im
 **file**-Baum beginnt der Kommentar beim ersten Leerzeichen nach `name.ext`, im
 **page**-Baum ausschließlich bei `//`, `#` oder `/*` — Seitentitel enthalten
-Leerzeichen.
+Leerzeichen. Ein **page**-Baum darf stattdessen einfach mit Leerzeichen oder
+Tabs eingerückt werden, die Verbindungslinien entstehen dann daraus.
+
+Im **file**-Baum bekommen Quell- und Textdateien ein Blatt in der Farbe ihrer
+Sprache; SQL, Markdown, `.htaccess`, SVG, Archive, Bilder und Schriften haben
+eigene Icons, Pixelbilder je Format eine Farbe; alles andere, auch Namen ohne
+Endung, ist eine einfache Datei. Ein Ordner ist ein Name mit `/` am Ende oder
+eine Zeile mit Einträgen darunter, ein leerer Ordner braucht also seinen `/`.
+Er ist offen gezeichnet, wenn darunter Einträge folgen, sonst geschlossen.
 
 ### Marker
 
@@ -188,10 +196,12 @@ Leerzeichen.
 |---------------------------------------------------------|------------|-------------------------------------------------|
 | `{public}` `{hidden}` `{private}` `{registered}` `{none}` | page-tree | setzt das Zeilen-Icon auf diesen Status |
 | `{menulink}` oder 🔗 | beide | setzt ein Link-Icon **genau an dieser Stelle** |
+| `{DE}` `{EN}` … (großgeschrieben) | beide | zeigt die Flagge der Sprache aus `/languages/` am Zeilenende |
 
-Eine Seite ohne Sichtbarkeits-Marker wird als `public` dargestellt. Eine Zeile,
-die andere gruppiert (oberste Ebene oder Name mit `/`), behält das Gruppen-Icon,
-sofern sie nicht selbst einen Marker trägt. Marker erscheinen nie als Text.
+Jede Zeile eines Seitenbaums ist eine Seite und zeigt ihre Sichtbarkeit, ohne
+Marker `public`. Eine Zeile mit Unterseiten oder mit `/` am Ende ist fett. Seiten
+der obersten Ebene werden ohne Einrückung geschrieben und haben keine
+Verbindungslinien. Marker erscheinen nie als Text.
 
 ```page-tree
 EN {menulink}

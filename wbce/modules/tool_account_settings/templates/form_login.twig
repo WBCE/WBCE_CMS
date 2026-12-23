@@ -7,7 +7,7 @@
 {{ MESSAGE_BOX }}
 
  
-<form class="login-box" action="{{ constant("LOGIN_URL") }}" method="post" autocomplete="off">
+<form class="login-box" action="{{ constant("LOGIN_URL") }}" method="post">
     <input type="hidden" name="username_fieldname" value="{{ USERNAME_FIELD }}" />
     <input type="hidden" name="password_fieldname" value="{{ PASSWORD_FIELD }}" />
     <input type="hidden" name="redirect" value="{{ REDIRECT_URL }}" />
@@ -15,14 +15,14 @@
         <div class="formRow">
             <label class="settingName" for="{{ USERNAME_FIELD }}">{{ L_('TEXT:USERNAME') }}</label>
             <div class="settingValue">
-                <input type="text" id="{{ USERNAME_FIELD }}" name="{{ USERNAME_FIELD }}" />
+                <input type="text" id="{{ USERNAME_FIELD }}" name="{{ USERNAME_FIELD }}" autocomplete="username" />
             </div>
         </div>
 
         <div class="formRow">
             <label class="settingName" for="{{ PASSWORD_FIELD }}">{{ L_('TEXT:PASSWORD') }}</label>
             <div class="settingValue">
-                <input type="password" id="{{ PASSWORD_FIELD }}" name="{{ PASSWORD_FIELD }}" />
+                <input type="password" id="{{ PASSWORD_FIELD }}" name="{{ PASSWORD_FIELD }}" autocomplete="current-password" />
             </div>
         </div>
 

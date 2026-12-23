@@ -33,7 +33,7 @@ if (isset($_POST['save_settings']) || isset($_POST['save_default'])) {
     $setError = '';
 
     if (isset($_POST['save_default'])) {
-        $setError .= Settings::set('wb_secform_secret', bin2hex(random_bytes(12)));
+        $setError .= Settings::set('wb_secform_secret', bin2hex(random_bytes(32)));
         $setError .= Settings::set('wb_secform_timeout', SFS_DEFAULT_TIMEOUT);
         $setError .= Settings::set('wb_session_timeout', SFS_DEFAULT_TIMEOUT);
         $setError .= Settings::set('wb_secform_ftan_maxage', SFS_DEFAULT_FTAN_MAXAGE);

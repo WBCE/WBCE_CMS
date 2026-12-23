@@ -2,6 +2,25 @@
 
 All notable changes to the `MarkdownWbce` module.
 
+## 0.3.5 - 2026-12-22 Christian M. Stefan
+
+### Added
+- **Language flags in trees.** `{DE}`, `{EN}` … show the flag from `/languages/`
+  at the end of the row.
+- A `page-tree` indented with spaces or tabs gets connector lines.
+
+### Changed
+- New tree icons, the same as in `tiptap_editor`: one per file type, in the
+  language colours; open and closed folders; an orange menu-link icon.
+- In page trees every row has the icon of its visibility; top-level rows are bold
+  only when they have subpages.
+- A name without an extension or slash is a folder only when entries follow below
+  it, else a file (`LICENSE`, `README`).
+
+### Fixed
+- File trees showed a folder for files with an extension they did not know, such
+  as `logo.png`.
+
 ## 0.3.4 - 2026-12-05 Christian M. Stefan
 
 ### Added

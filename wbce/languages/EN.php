@@ -661,6 +661,8 @@ $MESSAGE['START_VAR_EXPOSED_IGNORED'] = 'var/.htaccess is present, but the web s
 $MESSAGE['START_VAR_EXPOSED_MISSING'] = 'var/.htaccess is missing and could not be created — upload it or make var/ writable.';
 $MESSAGE['START_VAR_EXPOSED_HOWTO'] = 'Close var/ in the web server configuration:';
 $MESSAGE['START_VAR_EXPOSED_HOSTER'] = 'No access to the server configuration? Send these lines to your hosting provider.';
+$MESSAGE['START_MEDIA_UNPROTECTED'] = 'Uploaded SVG, HTML and XML files are not protected.';
+$MESSAGE['START_MEDIA_UNPROTECTED_INFO'] = 'Opened directly in the browser, such a file can run script with your rights. The web server does not apply media/.htaccess: the headers Content-Security-Policy (sandbox) and X-Content-Type-Options (nosniff) do not arrive. Add them in the web server configuration:';
 $MESSAGE['START_UPGRADE_SCRIPT_EXISTS'] = 'Please delete the file "upgrade-script.php" from your webspace.';
 $MESSAGE['START_WBCE_NOT_CLEAN'] = 'The integrity check failed, please contact the administrator or the WBCE forum';
 $MESSAGE['START_WB_URL_SLASH'] = 'Please remove the trailing slash from WB_URL in config.php file!';
@@ -762,6 +764,9 @@ $SIGNAL['ADDON_IS_DEFAULT']      = 'Cannot uninstall %s "%s" — it is currently
 $SIGNAL['ADDON_NOT_WRITABLE']    = 'Cannot write to %s "%s" — check folder permissions.';
 // ── Version checks 
 $SIGNAL['ADDON_ALREADY_CURRENT'] = 'The %s "%s" is already at the current version.';
+$SIGNAL['ADDON_TYPE_module']      = 'module';
+$SIGNAL['ADDON_TYPE_template']    = 'template';
+$SIGNAL['ADDON_TYPE_language']    = 'language';
 $SIGNAL['ADDON_UPDATE_AVAILABLE']= 'An update is available for %s "%s".';
 $SIGNAL['ADDON_UP_TO_DATE']      = 'The %s "%s" is up to date.';
 // ── Path / Info 

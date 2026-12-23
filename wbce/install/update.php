@@ -565,7 +565,7 @@ Settings::set('rename_files_on_upload', implode(',', $mergedUploadBlocklist));
 Settings::set('sec_anchor',                  'wbce_', false);
 Settings::set('redirect_timer',              '1500', false);
 Settings::set('mediasettings',               '', false);
-Settings::set('wb_secform_secret',           bin2hex(random_bytes(12)), false);
+Settings::set('wb_secform_secret',           bin2hex(random_bytes(32)), false);
 Settings::set('wb_secform_timeout',          '7200', false);
 Settings::set('wb_secform_tokenname',        'formtoken', false);
 Settings::delete('secure_form_module');
@@ -974,7 +974,7 @@ foreach (glob(WB_PATH . '/modules/*/') ?: [] as $dir) {
     if (!file_exists($dir . 'info.php')) continue;
     foreach ($addonService->dbRegister($dir, 'module', $knownAddons) as $r) {
         $msg = isset($SIGNAL[$r['signal']])
-            ? sprintf($SIGNAL[$r['signal']], 'module', $r['label'])
+            ? AddonService::signalText($r['signal'], 'module', $r['label'])
             : $r['label'];
         if (in_array($r['signal'], ['ADDON_INSERTED_OK', 'ADDON_UPDATED_OK'], true)) {
             log_ok($msg); $modOk++;
@@ -1020,7 +1020,7 @@ foreach (glob(WB_PATH . '/templates/*/') ?: [] as $dir) {
     if (!file_exists($dir . 'info.php')) continue;
     foreach ($addonService->dbRegister($dir, 'template', $knownAddons) as $r) {
         $msg = isset($SIGNAL[$r['signal']])
-            ? sprintf($SIGNAL[$r['signal']], 'template', $r['label'])
+            ? AddonService::signalText($r['signal'], 'template', $r['label'])
             : $r['label'];
         if (in_array($r['signal'], ['ADDON_INSERTED_OK', 'ADDON_UPDATED_OK'], true)) {
             log_ok($msg); $tplOk++;
@@ -1036,7 +1036,7 @@ log_ok($MENU['TEMPLATES'] . ": $tplOk reloaded");
 foreach (glob(WB_PATH . '/languages/??.php') ?: [] as $file) {
     foreach ($addonService->dbRegister($file, 'language') as $r) {
         $msg = isset($SIGNAL[$r['signal']])
-            ? sprintf($SIGNAL[$r['signal']], 'language', $r['label'])
+            ? AddonService::signalText($r['signal'], 'language', $r['label'])
             : $r['label'];
         if (in_array($r['signal'], ['ADDON_INSERTED_OK', 'ADDON_UPDATED_OK'], true)) {
             log_ok($msg); $langOk++;

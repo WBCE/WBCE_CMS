@@ -791,6 +791,152 @@ function protectMediaDirectory(?string $sDir = null): bool
 }
 
 /**
+ * Body of the probe file media/wbce_access_check.xml. An .xml file: the
+ * protection block of media/.htaccess covers it, and the upload blocklist
+ * (xml is on it) keeps it out of the media manager's file list.
+ */
+function mediaAccessCheckContent(): string
+{
+    return "<?xml version=\"1.0\"?>\n<!-- WBCE media protection check -->\n<check/>\n";
+}
+
+/**
+ * Reads the answer to a request for the probe file.
+ * true = the response carries the protection headers, false = it does not
+ * (the web server ignores media/.htaccess), null = unknown (not served).
+ *
+ * @param  int                  $iStatus   HTTP status (0 = request failed)
+ * @param  array<string,string> $aHeaders  lower-case header name => value
+ * @return bool|null
+ */
+function mediaProtectionFromResponse(int $iStatus, array $aHeaders): ?bool
+{
+    if ($iStatus !== 200) {
+        return null;
+    }
+    return str_contains(strtolower($aHeaders['content-security-policy'] ?? ''), 'sandbox')
+        && str_contains(strtolower($aHeaders['x-content-type-options'] ?? ''), 'nosniff');
+}
+
+/**
+ * Do uploaded SVG/HTML/XML files get the protection headers when they are
+ * fetched? Requests media/wbce_access_check.xml from WB_URL and looks for
+ * the Content-Security-Policy "sandbox" and "nosniff" of media/.htaccess.
+ * "Protected" and "unknown" are cached for a day (setting
+ * media_protection_check); "not protected" is re-checked on every call, so
+ * the warning goes away as soon as the server is fixed.
+ *
+ * @param  bool $bForce  ignore the cached answer
+ * @return bool|null     true = protected, false = NOT protected, null = unknown
+ *                       (the server cannot reach itself, the probe is not served)
+ */
+function mediaProtectionStatus(bool $bForce = false): ?bool
+{
+    $sMedia = defined('MEDIA_DIRECTORY') ? MEDIA_DIRECTORY : '/media';
+    $sDir   = WB_PATH . $sMedia;
+    if (!is_dir($sDir)) {
+        return null;
+    }
+
+    $sCached = (string) Settings::get('media_protection_check', '');
+    if (!$bForce && preg_match('/^(\d+)\|([1u])$/', $sCached, $m) && time() - (int) $m[1] < 86400) {
+        return $m[2] === 'u' ? null : true;
+    }
+
+    $sProbe = $sDir . '/wbce_access_check.xml';
+    if (!is_file($sProbe)) {
+        @file_put_contents($sProbe, mediaAccessCheckContent());
+    }
+    if (!is_file($sProbe)) {
+        return null;
+    }
+
+    $sUrl     = rtrim(WB_URL, '/') . $sMedia . '/wbce_access_check.xml';
+    $iStatus  = 0;
+    $aHeaders = [];
+    $aLines   = [];
+    if (function_exists('curl_init')) {
+        $ch = curl_init($sUrl);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HEADER         => true,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_TIMEOUT        => 3,
+            CURLOPT_CONNECTTIMEOUT => 2,
+            // the site fetches its own file; a self-signed certificate must
+            // not turn the check into "unknown"
+            CURLOPT_SSL_VERIFYPEER => false,
+            CURLOPT_SSL_VERIFYHOST => 0,
+        ]);
+        $sResponse = (string) curl_exec($ch);
+        $iStatus   = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $aLines    = explode("\n", substr($sResponse, 0, (int) curl_getinfo($ch, CURLINFO_HEADER_SIZE)));
+    } else {
+        $ctx = stream_context_create([
+            'http' => ['timeout' => 3, 'ignore_errors' => true, 'follow_location' => 0],
+            'ssl'  => ['verify_peer' => false, 'verify_peer_name' => false],
+        ]);
+        $rStream = @fopen($sUrl, 'r', false, $ctx);
+        if ($rStream !== false) {
+            $aLines = stream_get_meta_data($rStream)['wrapper_data'] ?? [];
+            fclose($rStream);
+        }
+        if (isset($aLines[0]) && preg_match('#\s(\d{3})\s#', $aLines[0] . ' ', $m)) {
+            $iStatus = (int) $m[1];
+        }
+    }
+    foreach ($aLines as $sLine) {
+        if (strpos((string) $sLine, ':') !== false) {
+            [$sName, $sValue] = explode(':', (string) $sLine, 2);
+            $aHeaders[strtolower(trim($sName))] = trim($sValue);
+        }
+    }
+
+    $bResult = mediaProtectionFromResponse($iStatus, $aHeaders);
+    // false is not stored: it is looked up again every time
+    Settings::set('media_protection_check', $bResult === false ? '' : time() . '|' . ($bResult === null ? 'u' : '1'));
+    return $bResult;
+}
+
+/**
+ * Start-page warning for a media/ whose protection headers do not arrive
+ * (see mediaProtectionStatus()): what is wrong and the lines to add to the
+ * web server. HTML.
+ */
+function mediaProtectionHint(): string
+{
+    global $MESSAGE;
+    $e = fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+
+    $sMedia   = defined('MEDIA_DIRECTORY') ? MEDIA_DIRECTORY : '/media';
+    $sUrlPath = rtrim((string) parse_url(WB_URL, PHP_URL_PATH), '/') . $sMedia . '/';
+    $sCsp     = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; font-src 'self' data:; sandbox";
+    $aSnippets = [
+        'nginx'  => "location ^~ {$sUrlPath} {\n"
+                  . "    add_header X-Content-Type-Options \"nosniff\" always;\n"
+                  . "    location ~* \\.(svg|svgz|xml|xsl|xslt|html?|xhtml|xht|shtml)\$ {\n"
+                  . "        add_header X-Content-Type-Options \"nosniff\" always;\n"
+                  . "        add_header Content-Security-Policy \"{$sCsp}\" always;\n"
+                  . "    }\n}",
+        'apache' => "# {$sUrlPath} needs mod_headers and AllowOverride FileInfo\n"
+                  . "# (or the lines of media/.htaccess in the vHost config)",
+    ];
+    $sSoftware = strtolower((string) ($_SERVER['SERVER_SOFTWARE'] ?? ''));
+    $aOrder    = str_contains($sSoftware, 'apache') ? ['apache', 'nginx'] : ['nginx', 'apache'];
+    $aLabels   = ['nginx' => 'nginx', 'apache' => 'Apache'];
+
+    $sHtml  = '<strong>' . $e($MESSAGE['START_MEDIA_UNPROTECTED'] ?? 'Uploaded SVG and HTML files are not protected.') . '</strong><br>';
+    $sHtml .= $e($MESSAGE['START_MEDIA_UNPROTECTED_INFO'] ?? 'A file opened directly in the browser can run script with your rights. media/.htaccess is not applied by the web server, the headers Content-Security-Policy (sandbox) and X-Content-Type-Options (nosniff) do not arrive.');
+    foreach ($aOrder as $i => $sKind) {
+        $sBlock = '<pre style="text-align:left;white-space:pre-wrap;margin:.4em 0">' . $e($aSnippets[$sKind]) . '</pre>';
+        $sHtml .= $i === 0
+            ? '<div style="margin-top:.5em;text-align:left"><b>' . $aLabels[$sKind] . '</b>' . $sBlock . '</div>'
+            : '<details style="margin-top:.3em;text-align:left"><summary>' . $aLabels[$sKind] . '</summary>' . $sBlock . '</details>';
+    }
+    return $sHtml;
+}
+
+/**
  * sha1 (of the content with LF line endings) of every earlier shipped version
  * of the files protectVarDirectory() maintains. A file matching one of them
  * was never edited locally and is brought up to date.

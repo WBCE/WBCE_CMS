@@ -101,8 +101,8 @@ addons, Tabler Icons) keeps its own MIT license; see
 Started as a WBCE-specific fork of EasyMDE, then rewritten from the ground
 up as its own independent component — no EasyMDE/SimpleMDE source remains,
 only the toolbar layout and a few UX conventions carried over by design.
-Since then: GFM checklist continuation, cursor↔preview sync, an elFinder
-image-picker bridge, and (most recently) full CSS-variable theming so
+Since then: GFM checklist continuation, cursor↔preview sync, the core's
+file picker for images (`include/MediaPicker`), and (most recently) full CSS-variable theming so
 consuming pages can retheme it — including dark mode — without patching
 this project's own stylesheet.
 

@@ -83,7 +83,7 @@ if (!function_exists('tinymce_wbce_preset_defaults')) {
             'paste_folder'        => 'pasted', // sub-folder under MEDIA (after the user's home folder)
             'paste_webp'          => '0',      // '1' = convert pasted images to WebP (claviska/SimpleImage)
             'paste_webp_quality'  => '82',     // WebP quality 1..100
-            'img_dblclick'        => '0',      // '1' = double-click an image opens elFinder (replace src)
+            'img_dblclick'        => '0',      // '1' = double-click an image opens the media picker (replace src)
             'img_size_badge'      => '0',      // '1' = show a %-of-original size badge on a selected image (click = reset 100%)
             'alt_reminder'        => '1',      // opt-out: mark images with a missing/empty alt attribute (reminder only, no enforcement)
             // ── Link dialog creatable option lists (newline/space separated tokens) ──

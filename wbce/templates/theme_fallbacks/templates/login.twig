@@ -21,22 +21,22 @@
     </div>
     {% endif %}
 
-    <form name="login" class="login" action="{{ ACTION_URL }}" method="post" autocomplete="off">
+    <form name="login" class="login" action="{{ ACTION_URL }}" method="post">
         <input type="hidden" name="url" value="">
         <input type="hidden" name="username_fieldname" value="{{ USERNAME_FIELDNAME }}">
-        <input type="hidden" name="password_fieldname" value="{{ PASSWORD_FIELDNAME }}" autocomplete="off">
+        <input type="hidden" name="password_fieldname" value="{{ PASSWORD_FIELDNAME }}">
         <div class="cp-card">
             <div class="cp-setting-row">
                 <div class="cp-setting-name">{{ L_('TEXT:USERNAME') }}</div>
                 <div class="cp-setting-value">
-                    <input type="text" maxlength="{{ MAX_USERNAME_LEN }}" name="{{ USERNAME_FIELDNAME }}" value="{{ USERNAME }}">
+                    <input type="text" maxlength="{{ MAX_USERNAME_LEN }}" name="{{ USERNAME_FIELDNAME }}" value="{{ USERNAME }}" autocomplete="username">
                 </div>
             </div>
 
             <div class="cp-setting-row">
                 <div class="cp-setting-name">{{ L_('TEXT:PASSWORD') }}</div>
                 <div class="cp-setting-value">
-                    <input type="password" maxlength="{{ MAX_PASSWORD_LEN }}" name="{{ PASSWORD_FIELDNAME }}">
+                    <input type="password" maxlength="{{ MAX_PASSWORD_LEN }}" name="{{ PASSWORD_FIELDNAME }}" autocomplete="current-password">
                 </div>
             </div>
 

@@ -12,7 +12,6 @@
  *   relOptions           the class/rel lists of tinymce_wbce's default preset
  *   saveOptionsUrl,
  *   ftan                 link_options_save.php + form token: new class/rel values are remembered
- *   elfinderUrl          elfinder_postmessage.php — the Media tab's file browser
  *   includeUrl           WB_URL/include (the widget loads wbeSelect/MicroModal itself when missing)
  *
  * Without tinymce_wbce the page/item/class/rel entries are simply left out: the widget
@@ -59,10 +58,6 @@ final class LinkWidgetConfig
             'includeUrl' => (defined('INCLUDE_URL') ? INCLUDE_URL : WB_URL . '/include'),
             'flagBase'   => WB_URL . '/languages/',
         ];
-
-        if (is_file(WB_PATH . '/modules/elfinder/ef/elfinder_postmessage.php')) {
-            $cfg['elfinderUrl'] = WB_URL . '/modules/elfinder/ef/elfinder_postmessage.php';
-        }
 
         $tm = WB_PATH . '/modules/tinymce_wbce';
         if (is_file($tm . '/ajax_pages.php')) {

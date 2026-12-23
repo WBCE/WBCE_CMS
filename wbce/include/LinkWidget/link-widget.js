@@ -106,7 +106,6 @@ class LinkWidget {
      * @param {Function} [options.mediaPicker]   function (onPick(url), currentUrl) — opens the host's file browser;
      *        without it the Media tab's browse button is hidden.
      * @param {Function} [options.onInsert]      onInsert({ href, text, title, target, cssClass, rel, style, html, anchor }).
-     * @param {string}   [options.elfinderUrl]   elfinder_postmessage.php — gives the Media tab a built-in file browser.
      * @param {string}   [options.saveOptionsUrl] link_options_save.php — new class/rel values are posted there.
      * @param {string[]} [options.ftan]          [field, value] form token that endpoint needs.
      * @param {string}   [options.preset]        tinymce_wbce preset whose class/rel lists receive the new values.
@@ -137,9 +136,9 @@ class LinkWidget {
         this.allowedTargets = options.allowedTargets || ['_self', '_blank', '_top'];
         this.defaultTarget  = options.defaultTarget || '';
         this.theme        = options.theme || '';
-        this.elfinderUrl  = options.elfinderUrl || '';
+        const picker      = this.win.WbceMediaPicker;      // include/MediaPicker, the core's file picker
         this.mediaPicker  = typeof options.mediaPicker === 'function' ? options.mediaPicker
-                          : (this.elfinderUrl ? (onPick, cur) => this._pickWithElfinder(onPick, cur) : null);
+                          : (picker && picker.available() ? (onPick, cur) => picker.open({ current: cur, onSelect: onPick }) : null);
         // new class/rel values are remembered on the server (tinymce_wbce's link_options_save.php)
         this.saveOptionsUrl = options.saveOptionsUrl || '';
         this.ftan           = Array.isArray(options.ftan) ? options.ftan : null;   // [field, value] form token
@@ -713,23 +712,6 @@ class LinkWidget {
         if (rels.length) b.set('rels', rels.join(' '));
         if (this.ftan) b.set(this.ftan[0], this.ftan[1]);
         fetch(this.saveOptionsUrl, { method: 'POST', body: b, credentials: 'same-origin' }).catch(() => {});
-    }
-
-    /** Built-in file browser: the shared elFinder postMessage bridge (elfinder_postmessage.php). */
-    _pickWithElfinder(onPick, currentUrl) {
-        const win = this.win;
-        const onMsg = (e) => {
-            if (e.origin !== win.location.origin || !e.data || e.data.wbceMediaPick !== true) return;
-            win.removeEventListener('message', onMsg);
-            onPick(e.data.url);
-        };
-        win.addEventListener('message', onMsg);
-        const url = this.elfinderUrl + (currentUrl ? '?select=' + encodeURIComponent(currentUrl) : '');
-        const w = 900, h = 600;
-        const left = Math.max(0, Math.round((win.screen.width - w) / 2));
-        const top = Math.max(0, Math.round((win.screen.height - h) / 2));
-        const popup = win.open(url, 'LinkWidgetMediaPicker', 'width=' + w + ',height=' + h + ',left=' + left + ',top=' + top + ',resizable=yes,scrollbars=yes');
-        if (popup) popup.focus();
     }
 
     _applyToAnchor(anchor, r) {

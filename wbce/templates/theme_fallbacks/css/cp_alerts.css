@@ -31,6 +31,19 @@
     opacity: .7;
 }
 
+/* --- Layout wins over legacy theme rules ------------------------
+   The flat theme still styles .alertbox_success / .alertbox_error with
+   right-aligned text and its own padding (theme.css). Two classes beat that
+   regardless of the order the stylesheets load in. */
+
+.alertbox_success.dismissable,
+.alertbox_error.dismissable,
+.alertbox_warning.dismissable,
+.alertbox_info.dismissable {
+    text-align: left;
+    padding: 14px 42px 14px 48px;
+}
+
 /* --- Close button ------------------------------------------------ */
 
 .alertbox_error  > button.msg-close,
