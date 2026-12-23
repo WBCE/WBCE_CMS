@@ -261,6 +261,7 @@ if (!function_exists('tinymce_wbce_render_editor')) {
 
         if (!$tinymce_loaded) {
             $tinymce_loaded = true;
+            require_once WB_PATH . '/include/MediaPicker/MediaPickerConfig.php';
 
             // Translation map for the editor plugins (wblink, wbdroplets, …)
             require_once TINYMCE_MOD_PATH . '/plugin_i18n.php';
@@ -270,15 +271,6 @@ if (!function_exists('tinymce_wbce_render_editor')) {
             $ajaxDroplets   = $modUrl . '/ajax_droplets.php';
             $ajaxPages      = $modUrl . '/ajax_pages.php';
             $ajaxLinkItems  = $modUrl . '/ajax_link_items.php';
-            // elfinder_postmessage.php is the shared, generic postMessage-based
-            // bridge (also used by include/PlainMDE and modules/tiptap_editor):
-            // no window[cbName] global-callback dance, and it supports
-            // ?select=<absolute file URL> to jump straight to and highlight an
-            // already-placed image's real folder instead of always opening
-            // wherever elFinder last happened to be. modules/tinymce_wbce's own
-            // elfinder_tinymce.php (window-global-callback protocol) stays as
-            // it is for modules/ves/fee_canvas.js, which still depends on it.
-            $elfinderUrl    = WB_URL . '/modules/elfinder/ef/elfinder_postmessage.php';
             $mediaBaseUrl   = WB_URL . MEDIA_DIRECTORY;
             $codemirrorUrl  = $modUrl . '/codemirror_tinymce.php';
             $codesampleUrl  = $modUrl . '/codesample_tinymce.php';
@@ -286,6 +278,10 @@ if (!function_exists('tinymce_wbce_render_editor')) {
             $uploadImgUrl   = $modUrl . '/upload_image.php';
             $pluginsUrl     = $modUrl . '/plugins';
             $includeUrl     = defined('INCLUDE_URL') ? INCLUDE_URL : (WB_URL . '/include');
+            // The core's file picker (WbceMediaPicker.open()). As plain tags, not
+            // through the asset queue: the editor also runs in bare popups that
+            // never print the queue (e.g. the full editor of a VES text element).
+            $pickerTags     = MediaPickerConfig::scriptTags();
 
             // Form token for the endpoints that change data (history, link
             // options, pasted images — see auth.php): [field name, value].
@@ -306,7 +302,7 @@ if (!function_exists('tinymce_wbce_render_editor')) {
 
             echo <<<HTML
 <link rel="stylesheet" href="{$modUrl}/css/tinymce_backend.css">
-<script src="{$modUrl}/js/fontsize-label-fix.js?v={$sizeFixVer}"></script>
+{$pickerTags}<script src="{$modUrl}/js/fontsize-label-fix.js?v={$sizeFixVer}"></script>
 <script src="{$modUrl}/js/image-size-badge.js?v={$imgBadgeVer}"></script>
 <script src="{$modUrl}/js/image-alt-badge.js?v={$imgAltVer}"></script>
 <script>
@@ -317,7 +313,6 @@ var TINYMCE_AJAX_PAGES   = '{$ajaxPages}';
 var TINYMCE_AJAX_LINK_ITEMS = '{$ajaxLinkItems}';
 var TINYMCE_INCLUDE_URL  = '{$includeUrl}';
 var TINYMCE_CONTENT_EXTRAS = '{$extrasUrl}';
-var TINYMCE_ELFINDER     = '{$elfinderUrl}';
 var TINYMCE_MEDIA_URL    = '{$mediaBaseUrl}';
 var TINYMCE_CODEMIRROR_URL = '{$codemirrorUrl}';
 var TINYMCE_CODESAMPLE_URL = '{$codesampleUrl}';
@@ -412,22 +407,22 @@ HTML;
                 . "\n    };";
         }
 
-        // Double-click an image → open elFinder to pick a replacement (per
-        // preset). Reuses the same popup contract as file_picker_callback.
+        // The core's file picker; without a file manager the browse button of
+        // the dialogs and the double click below are left out.
+        require_once WB_PATH . '/include/MediaPicker/MediaPickerConfig.php';
+        $pickerReady = MediaPickerConfig::available() ? 'true' : 'false';
+
+        // Double-click an image → pick a replacement (per preset).
         // stopImmediatePropagation keeps the bundled image dialog from also
         // opening (this setup handler is registered before the image plugin).
         $imgDblJs = '';
-        if (($preset['img_dblclick'] ?? '0') === '1') {
+        if (($preset['img_dblclick'] ?? '0') === '1' && MediaPickerConfig::available()) {
             $imgDblJs = "\n            editor.on('dblclick', function (ev) {"
                 . "\n                var img = ev.target;"
                 . "\n                if (!img || img.nodeName !== 'IMG') { return; }"
                 . "\n                ev.preventDefault(); ev.stopImmediatePropagation();"
                 . "\n                var apply = function (url) { if (url) { editor.dom.setAttrib(img, 'src', url); editor.dom.setAttrib(img, 'data-mce-src', url); editor.nodeChanged(); } };"
-                . "\n                var msgH = function (e) { if (e.origin === window.location.origin && e.data && e.data.wbceMediaPick === true) { apply(e.data.url); window.removeEventListener('message', msgH); } };"
-                . "\n                window.addEventListener('message', msgH);"
-                . "\n                var w = 900, h = 600, l = Math.round(screen.width/2 - w/2), tp = Math.round(screen.height/2 - h/2);"
-                . "\n                var popupUrl = TINYMCE_ELFINDER + (img.src ? '?select=' + encodeURIComponent(img.src) : '');"
-                . "\n                window.open(popupUrl, 'tinymce_elfinder', 'width='+w+',height='+h+',top='+tp+',left='+l+',resizable=yes,scrollbars=yes');"
+                . "\n                WbceMediaPicker.open({ current: img.src, onSelect: apply });"
                 . "\n            });";
         }
 
@@ -680,29 +675,14 @@ HTML;
         toolbar_mode:    'wrap',
         resize:          true,
         file_picker_types:    'image media file',
-        file_picker_callback: function (callback, value, meta) {
-            var msgHandler = function (e) {
-                if (e.origin === window.location.origin && e.data && e.data.wbceMediaPick === true) {
-                    callback(e.data.url, { title: e.data.title || '' });
-                    window.removeEventListener('message', msgHandler);
-                }
-            };
-            window.addEventListener('message', msgHandler);
-
-            var w = 900, h = 600;
-            var left = Math.round(screen.width  / 2 - w / 2);
-            var top  = Math.round(screen.height / 2 - h / 2);
-            // "value" is the dialog's current Source field - the existing
-            // image's URL when editing one, empty when inserting new. When
-            // present, jump straight to and highlight its real folder
-            // instead of wherever elFinder last happened to be.
-            var popupUrl = TINYMCE_ELFINDER + (value ? '?select=' + encodeURIComponent(value) : '');
-            window.open(
-                popupUrl,
-                'tinymce_elfinder',
-                'width=' + w + ',height=' + h + ',top=' + top + ',left=' + left + ',resizable=yes,scrollbars=yes'
-            );
-        },
+        // "value" is the dialog's current Source field: the picker opens the
+        // folder of that file, or the last one visited when it is empty.
+        file_picker_callback: {$pickerReady} ? function (callback, value) {
+            WbceMediaPicker.open({
+                current: value,
+                onSelect: function (url, title) { callback(url, { title: title || '' }); }
+            });
+        } : undefined,
         setup: function(editor) {
             editor.on('change', function() { editor.save(); });
             // Ctrl/Cmd+S while typing fires INSIDE the editor iframe, so it never

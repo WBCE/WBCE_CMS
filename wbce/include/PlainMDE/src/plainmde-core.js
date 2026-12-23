@@ -196,12 +196,11 @@ var PlainMDE = (function () {
             cm.focus();
         },
 
-        image: function (cm, editorInstance) {
+        image: function (cm) {
             var sel = cm.getSelection();
-            var mediaUrl = (editorInstance && editorInstance.options.mediaUrl) || PlainMDE.mediaUrl;
             // If the cursor is sitting inside an already-placed image link
             // (the user clicked into it, then hit this button), replace
-            // that link in place and pre-search elFinder for its filename
+            // that link in place and open the picker at its file
             // instead of inserting a second, unrelated image.
             var existing = findImageAtCursor(cm);
 
@@ -215,8 +214,12 @@ var PlainMDE = (function () {
                 cm.focus();
             }
 
-            if (mediaUrl && window.PlainMDEMedia) {
-                PlainMDEMedia.pick(mediaUrl, function (url) { insert(url); }, existing && existing.url);
+            // include/MediaPicker, the core's file picker
+            if (window.WbceMediaPicker && WbceMediaPicker.available()) {
+                WbceMediaPicker.open({
+                    current: existing ? existing.url : '',
+                    onSelect: function (url) { insert(url); }
+                });
                 return;
             }
 
@@ -366,10 +369,6 @@ var PlainMDE = (function () {
 
     PlainMDE.actions = actions;
     PlainMDE.i18n = {}; // caller may overwrite prompt strings, e.g. for other locales
-    // Global default elFinder picker URL (see plugin.php); the image action
-    // falls back to window.prompt() when this is empty. Per-instance
-    // options.mediaUrl overrides this default.
-    PlainMDE.mediaUrl = '';
 
     PlainMDE.prototype._buildDom = function () {
         var wrapper = document.createElement('div');

@@ -1,0 +1,196 @@
+/*
+ * include/MediaPicker/media-picker.css
+ *
+ * Every colour comes from cp_theme.css's tokens with a fallback, so a theme
+ * that re-points --accent or --border moves this along with it, and the
+ * component still looks right outside the backend theme entirely.
+ *
+ * License: GPL v2, like the rest of WBCE.
+ */
+
+/* ── The field row ───────────────────────────────────────────────────────── */
+
+.wmp-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* The input keeps whatever width its form gave it and still takes the rest
+   of the row — a field styled width:99% must not push the thumbnail out. */
+.wmp-row > input[type="text"] {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.wmp-tools {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex: 0 0 auto;
+}
+
+.wmp-clear {
+    line-height: 1;
+    padding: 2px 7px;
+}
+
+/* ── Thumbnail ───────────────────────────────────────────────────────────── */
+
+.wmp-thumb {
+    flex: 0 0 auto;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid var(--border, #dde1e8);
+    border-radius: var(--r, 4px);
+    background: var(--surface3, #eceff4);
+    cursor: zoom-in;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.wmp-thumb[hidden] { display: none; }
+
+.wmp-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.wmp-thumb:focus-visible {
+    outline: 2px solid var(--accent, #447fbc);
+    outline-offset: 1px;
+}
+
+/* A URL that points at nothing: say so in the square instead of leaving the
+   browser's broken-image glyph, which reads like a bug in the form. */
+.wmp-thumb.wmp-broken {
+    cursor: not-allowed;
+    border-style: dashed;
+    border-color: var(--danger, #b02a37);
+}
+.wmp-thumb.wmp-broken img { display: none; }
+
+/* One mark, not a sentence: at this size a sentence is unreadable and reads
+   as a rendering fault. The wording lives in title/aria-label. */
+.wmp-err {
+    font: 700 20px/1 var(--font-ui, system-ui, sans-serif);
+    color: var(--danger, #b02a37);
+}
+
+/* ── Hover preview ───────────────────────────────────────────────────────── */
+
+.wmp-hover {
+    position: fixed;
+    z-index: 9998;
+    width: 260px;
+    padding: 4px;
+    border: 1px solid var(--border, #dde1e8);
+    border-radius: var(--r, 4px);
+    background: var(--surface, #fff);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, .18);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .12s ease;
+    pointer-events: none;   /* never steals the pointer from the thumbnail */
+}
+
+.wmp-hover.wmp-open {
+    opacity: 1;
+    visibility: visible;
+}
+
+.wmp-hover img {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 200px;
+    object-fit: contain;
+}
+
+/* ── Lightbox ────────────────────────────────────────────────────────────── */
+
+.wmp-box {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    background: rgba(0, 0, 0, .72);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .18s ease;
+}
+
+.wmp-box.wmp-open {
+    opacity: 1;
+    visibility: visible;
+}
+
+.wmp-box-fig {
+    margin: 0;
+    max-width: 100%;
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+}
+
+.wmp-box-fig img {
+    max-width: 100%;
+    /* Room for the caption under it, inside the 32px padding. */
+    max-height: calc(100vh - 64px - 2.5rem);
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    background: var(--surface, #fff);
+    border-radius: var(--r, 4px);
+}
+
+.wmp-box-fig figcaption {
+    color: #fff;
+    font-family: var(--font-mono, monospace);
+    font-size: 12px;
+    word-break: break-all;
+    text-align: center;
+}
+
+.wmp-box-close {
+    position: absolute;
+    top: 12px;
+    right: 16px;
+    width: 36px;
+    height: 36px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .9);
+    color: #1e2530;
+    font-size: 22px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.wmp-box-close::before { content: "\00d7"; }
+
+.wmp-box-close:focus-visible {
+    outline: 2px solid var(--accent, #447fbc);
+    outline-offset: 2px;
+}
+
+/* ── Motion ──────────────────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+    .wmp-hover,
+    .wmp-box { transition: none; }
+}
+
+/* The script sets this from matchMedia as well, so the lightbox does not
+   fade in even where the stylesheet's own query was already evaluated. */
+.wmp-box.wmp-instant { transition: none; }

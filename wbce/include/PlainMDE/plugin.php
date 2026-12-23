@@ -84,23 +84,12 @@ I::insertJsBundle([
     $srcDir . '/plainmde-preview.js',
     $srcDir . '/plainmde-decorations.js',
     $srcDir . '/plainmde-sync.js',
-    $srcDir . '/plainmde-media.js',
     $srcDir . '/plainmde-treeview.js',
 ], 'PlainMDE', 'body_late');
 
-// Toolbar's image button opens elFinder instead of a plain URL prompt when
-// the module is installed — via modules/elfinder/ef/elfinder_postmessage.php
-// (see plainmde-media.js), a generic postMessage-based bridge shared with
-// modules/tiptap_editor, not modules/elfinder/ef/elfinder_cke.php: that page
-// only knows CKEditor's callback protocol, and CKEditor is no longer
-// shipped with this project. No-op fallback to window.prompt() stays
-// intact if elfinder isn't installed on this site.
-if (is_dir(WB_PATH . '/modules/elfinder')) {
-    I::insertJsCode(
-        'PlainMDE.mediaUrl = ' . json_encode(WB_URL . '/modules/elfinder/ef/elfinder_postmessage.php') . ';',
-        'body_late'
-    );
-}
+// Toolbar's image button opens the core's file picker (WbceMediaPicker.open());
+// without a file manager it falls back to window.prompt().
+I::loadPlugin('include/MediaPicker');
 
 // Two deliberately different prose fonts — editor and preview shouldn't
 // look alike. Self-hosted/cached via framework/Assets/FontCache.php, never

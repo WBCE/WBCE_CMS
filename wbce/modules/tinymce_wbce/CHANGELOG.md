@@ -2,6 +2,14 @@
 
 *Changelog entries from v0.2.53 onward are written in English.*
 
+## v0.4.5 — 2026-12-23
+
+### Changed
+- **Files are picked through the core's `include/MediaPicker`** (`WbceMediaPicker.open()`), like in every other editor. The module no longer opens elFinder itself; `TINYMCE_ELFINDER` is gone. This includes the link dialog's media tab. Without a file manager the browse buttons are left out instead of opening a missing page.
+
+### Fixed
+- **A cancelled pick could still be applied.** Closing the file window without choosing left its listener waiting; the next file picked was then also written to the image or dialog of the earlier attempt.
+
 ## v0.4.4 — 2026-12-07
 
 ### Fixed

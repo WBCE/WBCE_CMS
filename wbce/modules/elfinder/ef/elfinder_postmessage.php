@@ -14,6 +14,9 @@
  * impersonation of elfinder_cke.php too - one shared, maintained bridge
  * instead of the same logic duplicated per editor.
  *
+ * In the core only include/MediaPicker opens this page (since 1.7.0); it stays
+ * reachable for third-party modules that open it themselves.
+ *
  * Optional ?select=<absolute file URL> jumps straight to the file's real
  * folder and highlights it, so an editor can reopen elFinder scoped to a
  * file already referenced in the document instead of starting from the
@@ -124,7 +127,7 @@ if ($select !== '') {
     // including the startPathHash option below (elfinder.full.js's
     // startDir(): `if (locHash && locHash.match(/^#elf_/)) return
     // locHash.replace(...)`). This popup's window is reused by name
-    // (window.open(url, "PlainMDEMedia"/"WbceTiptapMedia")) across repeat
+    // (window.open(url, "WbceMediaPicker")) across repeat
     // clicks, and elFinder writes its own "#elf_<hash>" bookmark fragment
     // into the address bar on every navigation - so a STALE fragment left
     // over from a previous folder visited in this same popup window
